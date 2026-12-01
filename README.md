@@ -10,12 +10,14 @@ Website e-commerce sederhana untuk katalog komponen PC. Frontend menggunakan Rea
 - Backend menghitung ulang harga, memvalidasi stok, menyimpan customer/pesanan/item dalam satu transaksi, lalu mengurangi stok.
 - Admin dapat mengelola produk, melihat semua riwayat transaksi, mengubah status, mencari pelanggan/nomor, dan memfilter status.
 - Customer dapat mengecek status pesanan lewat menu Cek pesanan menggunakan ID, email, atau nomor telepon tanpa melihat riwayat umum.
+- Aplikasi mobile Expo khusus customer menggunakan API dan database backend yang sama dengan website. Status pesanan diperbarui otomatis saat layar pelacakan terbuka.
 - Tampilan responsif dengan warna putih, biru, dan hitam tanpa gradient.
 
 ## Persyaratan
 
 - Node.js 20.19 atau lebih baru dan npm.
 - Dua terminal untuk menjalankan backend dan frontend.
+- Untuk aplikasi mobile: Expo Go dan ponsel serta komputer pada jaringan Wi-Fi yang sama (untuk pengujian lokal).
 
 ## Menjalankan aplikasi
 
@@ -38,6 +40,26 @@ npm run dev
 ```
 
 Buka URL Vite yang tampil di terminal (biasanya `http://localhost:5173`). Bila URL API berbeda, buat `frontend/.env` dari `frontend/.env.example` dan ubah `VITE_API_URL`.
+
+## Aplikasi mobile lokal
+
+Aplikasi Expo berada di folder `mobile/`. Aplikasi ini hanya untuk customer dan memakai endpoint backend yang sama seperti website. Karena itu, checkout dari ponsel tersimpan di database SQLite backend dan muncul di halaman riwayat admin web.
+
+1. Jalankan backend seperti langkah di atas dan biarkan tetap aktif.
+2. Salin `mobile/.env.example` menjadi `mobile/.env`.
+3. Untuk Expo Go di ponsel fisik, ubah `EXPO_PUBLIC_API_URL` di `mobile/.env` menjadi IP lokal komputer yang menjalankan backend, misalnya `http://192.168.1.20:3000/api`. Di Mac, IP Wi-Fi biasanya bisa dilihat dengan `ipconfig getifaddr en0`. Ponsel dan komputer harus berada pada Wi-Fi yang sama. Jangan pakai `localhost` untuk ponsel fisik.
+4. Untuk Android Emulator, gunakan `http://10.0.2.2:3000/api`. Untuk iOS Simulator, gunakan `http://localhost:3000/api`.
+5. Jalankan:
+
+   ```bash
+   cd mobile
+   npm install
+   npx expo start
+   ```
+
+6. Scan QR code dengan Expo Go. Coba katalog, checkout, lalu pastikan transaksi terlihat pada `/admin` di web. Status yang admin ubah akan diperbarui pada hasil cek pesanan mobile saat app melakukan refresh; halaman pelacakan melakukan refresh otomatis setiap 20 detik.
+
+`mobile/.env` berisi alamat lokal perangkat dan tidak di-commit. Jika ponsel tidak tersambung, pastikan IP komputer benar, backend aktif, dan firewall mengizinkan koneksi ke port `3000`.
 
 ## Endpoint API
 

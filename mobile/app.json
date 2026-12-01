@@ -1,0 +1,16 @@
+{
+  "expo": {
+    "name": "Digidaw Tech",
+    "slug": "digidaw-tech-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": false
+    },
+    "android": {
+      "package": "com.digidawtech.mobile"
+    }
+  }
+}
