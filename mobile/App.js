@@ -178,7 +178,7 @@ function TrackScreen({ identifier, setIdentifier, onSearch, orders, searched, lo
       const status = STATUS[order.status] || { label: order.status, background: '#f0f2f5', color: MUTED };
       const date = new Date(`${String(order.created_at).replace(' ', 'T')}Z`).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
       return <View key={order.id} style={styles.orderCard}><View style={styles.orderCardTop}><View><Text style={styles.orderMetaLabel}>ID PESANAN</Text><Text style={styles.orderCardId}>{orderCode(order.id)}</Text></View><View style={[styles.statusPill, { backgroundColor: status.background }]}><Text style={[styles.statusText, { color: status.color }]}>{status.label}</Text></View></View><View style={styles.orderMetaRow}><Text style={styles.orderMetaValue}>{date}</Text><Text style={styles.orderMetaValue}>{order.item_count} item</Text></View><View style={styles.orderTotalRow}><Text style={styles.summaryMuted}>Total pesanan</Text><Text style={styles.orderTotalValue}>{rupiah(order.total)}</Text></View></View>;
-    })}<Text style={styles.autoRefreshNote}>Status diperbarui otomatis setiap 20 detik saat layar ini terbuka.</Text></View>}
+    })}<Text style={styles.autoRefreshNote}>Status diperbarui otomatis setiap 10 detik saat layar ini terbuka.</Text></View>}
   </ScrollView>;
 }
 
@@ -242,7 +242,7 @@ export default function App() {
     const timer = setInterval(() => {
       if (page === 'catalog') loadProducts().catch(() => {});
       if (lastLookup && page === 'track') refreshOrders(lastLookup, true).catch(() => {});
-    }, 20000);
+    }, 10000);
     return () => clearInterval(timer);
   }, [page, lastLookup, loadProducts]);
 

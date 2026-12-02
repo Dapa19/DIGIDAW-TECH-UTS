@@ -47,19 +47,19 @@ Aplikasi Expo berada di folder `mobile/`. Aplikasi ini hanya untuk customer dan 
 
 1. Jalankan backend seperti langkah di atas dan biarkan tetap aktif.
 2. Salin `mobile/.env.example` menjadi `mobile/.env`.
-3. Untuk Expo Go di ponsel fisik, ubah `EXPO_PUBLIC_API_URL` di `mobile/.env` menjadi IP lokal komputer yang menjalankan backend, misalnya `http://192.168.1.20:3000/api`. Di Mac, IP Wi-Fi biasanya bisa dilihat dengan `ipconfig getifaddr en0`. Ponsel dan komputer harus berada pada Wi-Fi yang sama. Jangan pakai `localhost` untuk ponsel fisik.
+3. Hubungkan Mac dan ponsel ke hotspot yang sama. Expo Go mendeteksi IP komputer dari alamat Metro; biasanya `EXPO_PUBLIC_API_URL` boleh dibiarkan kosong. Jika kamu pernah membuat `mobile/.env` berisi IP lama, hapus file itu atau ganti nilainya dengan IP hotspot Mac, misalnya `http://172.20.10.2:3000/api`. Di Mac, IP Wi-Fi dapat dilihat dengan `ipconfig getifaddr en0`. Jangan pakai `localhost` untuk ponsel fisik.
 4. Untuk Android Emulator, gunakan `http://10.0.2.2:3000/api`. Untuk iOS Simulator, gunakan `http://localhost:3000/api`.
-5. Jalankan:
+5. Jalankan Expo dalam mode LAN:
 
    ```bash
    cd mobile
    npm install
-   npx expo start
+   npx expo start --lan --go
    ```
 
-6. Scan QR code dengan Expo Go. Coba katalog, checkout, lalu pastikan transaksi terlihat pada `/admin` di web. Status yang admin ubah akan diperbarui pada hasil cek pesanan mobile saat app melakukan refresh; halaman pelacakan melakukan refresh otomatis setiap 20 detik.
+6. Scan QR code dengan Expo Go. Pastikan Mac dan ponsel sama-sama tersambung ke hotspot tersebut. Cek koneksi API dan SQLite dengan membuka `http://IP-MAC:3000/api/health` dari browser ponsel; respons harus menampilkan `api: "ok"` dan `database: "ok"`. Coba katalog dan checkout, lalu pastikan transaksi terlihat pada `/admin` di web. Status yang admin ubah diperbarui otomatis maksimal sekitar 10 detik saat layar pelacakan terbuka.
 
-`mobile/.env` berisi alamat lokal perangkat dan tidak di-commit. Jika ponsel tidak tersambung, pastikan IP komputer benar, backend aktif, dan firewall mengizinkan koneksi ke port `3000`.
+`mobile/.env` berisi override alamat lokal dan tidak di-commit. Jika ponsel tidak tersambung, pastikan IP hotspot Mac benar, backend aktif, firewall macOS mengizinkan koneksi masuk Node.js, dan hotspot tidak mengaktifkan client isolation untuk perangkat yang terhubung.
 
 ## Endpoint API
 

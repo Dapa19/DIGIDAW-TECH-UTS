@@ -36,6 +36,13 @@ function sendError(response, status, message) {
   return response.status(status).json({ success: false, message });
 }
 
+app.get('/api/health', async (request, response, next) => {
+  try {
+    await get('SELECT 1 AS database_ready');
+    response.json({ success: true, data: { api: 'ok', database: 'ok', time: new Date().toISOString() } });
+  } catch (error) { next(error); }
+});
+
 const adminUsername = 'superadmin';
 const adminPassword = 'admin123';
 const adminSessions = new Set();
@@ -333,7 +340,7 @@ app.use((error, request, response, next) => {
 
 initializeDatabase()
   .then(() => {
-    app.listen(port, () => console.log(`Digidaw Tech API berjalan di http://localhost:${port}/api`));
+    app.listen(port, '0.0.0.0', () => console.log(`Digidaw Tech API siap di port ${port}; untuk perangkat satu Wi-Fi gunakan IP komputer, misalnya http://192.168.x.x:${port}/api`));
   })
   .catch((error) => {
     console.error('Gagal menyiapkan database:', error);
