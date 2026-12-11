@@ -5,7 +5,7 @@ const sqlite3 = require('sqlite3').verbose();
 const dataDirectory = path.join(__dirname, '..', 'data');
 fs.mkdirSync(dataDirectory, { recursive: true });
 
-const database = new sqlite3.Database(path.join(dataDirectory, 'digidaw.sqlite'));
+const database = new sqlite3.Database(process.env.DIGIDAW_DB_PATH || path.join(dataDirectory, 'digidaw.sqlite'));
 
 function run(sql, params = []) {
   return new Promise((resolve, reject) => {
@@ -79,6 +79,26 @@ async function initializeDatabase() {
       unit_price INTEGER NOT NULL CHECK (unit_price >= 0),
       FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
       FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE RESTRICT
+    )
+  `);
+  await run(`
+    CREATE TABLE IF NOT EXISTS order_status_history (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      order_id INTEGER NOT NULL,
+      previous_status TEXT CHECK (previous_status IS NULL OR previous_status IN ('pending', 'processing', 'completed', 'cancelled')),
+      status TEXT NOT NULL CHECK (status IN ('pending', 'processing', 'completed', 'cancelled')),
+      changed_by TEXT NOT NULL CHECK (changed_by IN ('system', 'admin', 'migration')),
+      changed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE
+    )
+  `);
+  await run('CREATE INDEX IF NOT EXISTS idx_order_status_history_order ON order_status_history (order_id, changed_at, id)');
+  await run(`
+    INSERT INTO order_status_history (order_id, previous_status, status, changed_by, changed_at)
+    SELECT orders.id, NULL, orders.status, 'migration', orders.created_at
+    FROM orders
+    WHERE NOT EXISTS (
+      SELECT 1 FROM order_status_history history WHERE history.order_id = orders.id
     )
   `);
 

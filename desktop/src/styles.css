@@ -57,6 +57,7 @@ svg { width: 19px; height: 19px; stroke-width: 1.8; flex: 0 0 auto; }
 .upload-box input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .image-preview { width: 100%; height: 100px; padding: 8px; background: #f4f6fa; border-radius: 6px; }
 .image-preview img { width: 100%; height: 100%; object-fit: contain; }
+.image-preview svg { width: 25px; height: 25px; color: #7c8ba3; }
 .form-actions { display: flex; gap: 8px; margin-top: 2px; }
 .button { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 39px; padding: 0 13px; border: 1px solid transparent; border-radius: 6px; font-size: 10px; font-weight: 700; transition: .15s ease; }
 .button svg { width: 15px; height: 15px; }
@@ -148,6 +149,17 @@ svg { width: 19px; height: 19px; stroke-width: 1.8; flex: 0 0 auto; }
 .status-editor label { flex: 1; }
 .status-editor select { height: 38px; }
 .status-editor .button { min-width: 120px; }
+.admin-status-history { margin-top: 15px; padding-top: 14px; border-top: 1px solid #edf0f4; }
+.admin-status-history h3 { margin: 0 0 12px; color: #35435a; font-size: 10px; }
+.status-history { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.status-history li { position: relative; display: grid; grid-template-columns: 11px minmax(0, 1fr); gap: 9px; min-height: 48px; }
+.status-history li:not(:last-child)::before { position: absolute; top: 10px; bottom: -1px; left: 4px; width: 1px; background: #e4e9f0; content: ''; }
+.history-marker { position: relative; z-index: 1; width: 9px; height: 9px; margin-top: 3px; background: #2458dc; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px #2458dc; }
+.status-history li > div { display: grid; gap: 3px; align-content: start; padding-bottom: 11px; }
+.status-history strong { color: #35435a; font-size: 9px; }
+.status-history li > div > span { color: #647188; font-size: 9px; }
+.status-history time, .history-empty { color: #929daf; font-size: 8px; }
+.history-empty { margin: 0; }
 .detail-loading { position: sticky; top: 110px; }
 .notice { margin: 3px 0; padding: 10px 11px; color: #b24e48; background: #fff4f3; border: 1px solid #f5d6d3; border-radius: 6px; font-size: 10px; line-height: 1.5; }
 .notice-success { color: #28744f; background: #eff8f3; border-color: #d6ecdf; }

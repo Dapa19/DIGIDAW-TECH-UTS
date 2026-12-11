@@ -5,7 +5,7 @@ import {
   PencilSquareIcon, PhoneIcon, PhotoIcon, ReceiptPercentIcon, TrashIcon,
   UserIcon, XMarkIcon
 } from '@heroicons/react/24/outline';
-import { apiRequest, errorMessage, orderNumber, rupiah, uploadProductImage } from './api';
+import { apiRequest, errorMessage, orderNumber, resolveImageUrl, rupiah, uploadProductImage } from './api';
 
 const CATEGORIES = ['Processor', 'Motherboard', 'RAM', 'VGA', 'SSD', 'Power Supply'];
 const STATUSES = [
@@ -24,6 +24,23 @@ function Notice({ children, type = 'error' }) {
 function StatusPill({ status }) {
   const label = STATUSES.find((item) => item.value === status)?.label || status;
   return <span className={`status-pill status-${status}`}>{label}</span>;
+}
+
+function ProductImage({ src, alt }) {
+  const [failed, setFailed] = useState(!src);
+  useEffect(() => setFailed(!src), [src]);
+  return failed ? <CubeIcon /> : <img src={src} alt={alt} onError={() => setFailed(true)} />;
+}
+
+function StatusHistory({ entries = [] }) {
+  if (!entries.length) return <p className="history-empty">Belum ada riwayat status.</p>;
+  return <ol className="status-history">{entries.map((entry) => {
+    const date = new Date(`${String(entry.changed_at).replace(' ', 'T')}Z`).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+    const title = entry.changed_by === 'system' ? 'Pesanan dibuat' : entry.changed_by === 'migration' ? 'Status awal tersimpan' : 'Status diperbarui admin';
+    const previous = STATUSES.find((status) => status.value === entry.previous_status)?.label;
+    const current = STATUSES.find((status) => status.value === entry.status)?.label || entry.status;
+    return <li key={entry.id}><span className="history-marker" /><div><strong>{title}</strong><span>{previous ? `${previous} → ` : ''}{current}</span><time>{date}</time></div></li>;
+  })}</ol>;
 }
 
 function Brand() {
@@ -54,10 +71,10 @@ function Login({ onLogin, busy, error, apiUrl }) {
   </main>;
 }
 
-function ProductForm({ form, setForm, editingId, saving, error, success, onSave, onReset }) {
+function ProductForm({ form, setForm, editingId, saving, error, success, onSave, onReset, apiUrl }) {
   const [imageFile, setImageFile] = useState(null);
   const [fileError, setFileError] = useState('');
-  const previewUrl = useMemo(() => imageFile ? URL.createObjectURL(imageFile) : form.image_url, [imageFile, form.image_url]);
+  const previewUrl = useMemo(() => imageFile ? URL.createObjectURL(imageFile) : resolveImageUrl(form.image_url, apiUrl), [imageFile, form.image_url, apiUrl]);
   useEffect(() => () => { if (previewUrl?.startsWith('blob:')) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
   useEffect(() => { setImageFile(null); setFileError(''); }, [editingId]);
 
@@ -75,11 +92,11 @@ function ProductForm({ form, setForm, editingId, saving, error, success, onSave,
       <label>Harga (rupiah)<input type="number" min="0" step="1" value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value })} required placeholder="1899000" /></label>
       <label>Stok<input type="number" min="0" step="1" value={form.stock} onChange={(event) => setForm({ ...form, stock: event.target.value })} required placeholder="10" /></label>
     </div>
-    <label>URL gambar<input type="url" value={form.image_url} onChange={(event) => { setForm({ ...form, image_url: event.target.value }); setImageFile(null); setFileError(''); }} placeholder="https://..." /></label>
+    <label>URL langsung ke gambar<input type="url" value={form.image_url} onChange={(event) => { setForm({ ...form, image_url: event.target.value }); setImageFile(null); setFileError(''); }} placeholder="https://.../gambar.jpg" /></label>
     <label className="upload-label">Gambar produk <span>JPG, PNG, WEBP, GIF · maksimal 5 MB</span>
       <span className="upload-box"><PhotoIcon /><span>{imageFile?.name || 'Pilih gambar dari komputer'}</span><input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={(event) => { const file = event.target.files?.[0]; if (file && file.size > 5 * 1024 * 1024) { event.target.value = ''; setImageFile(null); setFileError('Ukuran gambar maksimal 5 MB.'); return; } setFileError(''); setImageFile(file || null); }} /></span>
     </label>
-    {previewUrl && <div className="image-preview"><img src={previewUrl} alt="Pratinjau produk" /></div>}
+    {previewUrl && <div className="image-preview"><ProductImage src={previewUrl} alt="Pratinjau produk" /></div>}
     <div className="form-actions">
       <button className="button button-dark" disabled={saving}>{saving ? 'Menyimpan...' : editingId ? 'Simpan perubahan' : 'Tambah produk'} <CheckIcon /></button>
       {editingId && <button type="button" className="button button-light" onClick={() => { setImageFile(null); onReset(); }}>Batal</button>}
@@ -87,7 +104,7 @@ function ProductForm({ form, setForm, editingId, saving, error, success, onSave,
   </form>;
 }
 
-function ProductPanel({ products, loading, formProps, onRefresh, onEdit, onDelete }) {
+function ProductPanel({ products, loading, formProps, onRefresh, onEdit, onDelete, apiUrl }) {
   return <section className="workspace-grid">
     <ProductForm {...formProps} />
     <section className="panel catalog-panel">
@@ -97,7 +114,7 @@ function ProductPanel({ products, loading, formProps, onRefresh, onEdit, onDelet
       </div>
       {loading ? <div className="loading-state"><span className="spinner" /> Memuat produk...</div> : products.length === 0 ? <div className="empty-state"><CubeIcon /><h3>Belum ada produk</h3><p>Tambahkan produk melalui formulir di samping.</p></div> :
         <div className="product-list">{products.map((product) => <article className="product-row" key={product.id}>
-          <div className="product-image">{product.image_url ? <img src={product.image_url} alt={product.name} /> : <CubeIcon />}</div>
+          <div className="product-image"><ProductImage src={resolveImageUrl(product.image_url, apiUrl)} alt={product.name} /></div>
           <div className="product-meta"><span className="category-tag">{product.category}</span><strong>{product.name}</strong><span className="product-stock">Stok {product.stock}</span></div>
           <div className="product-price">{rupiah(product.price)}</div>
           <div className="row-actions"><button type="button" className="icon-button" title="Edit produk" aria-label={`Edit ${product.name}`} onClick={() => onEdit(product)}><PencilSquareIcon /></button><button type="button" className="icon-button danger" title="Hapus produk" aria-label={`Hapus ${product.name}`} onClick={() => onDelete(product)}><TrashIcon /></button></div>
@@ -119,6 +136,7 @@ function OrderDetail({ order, draft, setDraft, saving, message, onSave }) {
     <div className="detail-items-heading"><h3>Item pesanan</h3><span>{order.items.length} produk</span></div>
     <div className="detail-items">{order.items.map((item) => <div className="detail-item" key={item.product_id}><span>{item.product_name}<small>{rupiah(item.unit_price)} × {item.quantity}</small></span><strong>{rupiah(item.subtotal)}</strong></div>)}</div>
     <div className="detail-total"><span>Total</span><strong>{rupiah(order.total)}</strong></div>
+    <div className="admin-status-history"><h3>Riwayat perubahan status</h3><StatusHistory entries={order.status_history} /></div>
     <form className="status-editor" onSubmit={(event) => { event.preventDefault(); onSave(); }}>
       <label>Status transaksi<select value={draft} onChange={(event) => setDraft(event.target.value)}>{STATUSES.map((status) => <option key={status.value} value={status.value}>{status.label}</option>)}</select></label>
       <button className="button button-dark" disabled={saving}>{saving ? 'Menyimpan...' : 'Simpan status'} <CheckIcon /></button>
@@ -305,7 +323,7 @@ export default function AdminApp() {
     try {
       const result = await apiRequest(`/orders/${selectedOrder.id}/status`, { token, method: 'PATCH', body: { status: statusDraft } });
       setOrders((items) => items.map((item) => item.id === selectedOrder.id ? { ...item, status: result.status } : item));
-      setSelectedOrder((item) => ({ ...item, status: result.status }));
+      setSelectedOrder((item) => ({ ...item, status: result.status, status_history: result.status_history || item.status_history }));
       setStatusMessage({ type: 'success', text: 'Status transaksi berhasil diperbarui.' });
     } catch (error) {
       if (error.status === 401) expireSession(); else setStatusMessage({ type: 'error', text: errorMessage(error) });
@@ -343,7 +361,7 @@ export default function AdminApp() {
     <main className="main-area">
       <header className="topbar"><div><p className="eyebrow">DIGIDAW TECH / ADMIN</p><h1>{tab === 'products' ? 'Kelola produk' : 'Riwayat transaksi'}<span className="blue-dot">.</span></h1></div><div className="topbar-right"><span className="live-indicator"><i /> Data tersinkron via API</span><span className="avatar">A</span></div></header>
       <div className="content-area">
-        {tab === 'products' ? <ProductPanel products={products} loading={productLoading} formProps={{ form, setForm, editingId, saving: savingProduct, error: productError, success: productSuccess, onSave: saveProduct, onReset: resetForm }} onRefresh={() => loadProducts()} onEdit={startEdit} onDelete={deleteProduct} /> :
+        {tab === 'products' ? <ProductPanel products={products} loading={productLoading} apiUrl={apiUrl} formProps={{ form, setForm, editingId, saving: savingProduct, error: productError, success: productSuccess, onSave: saveProduct, onReset: resetForm, apiUrl }} onRefresh={() => loadProducts()} onEdit={startEdit} onDelete={deleteProduct} /> :
           <OrdersPanel orders={visibleOrders} loading={ordersLoading} error={ordersError} search={search} setSearch={setSearch} status={status} setStatus={setStatus} onRefresh={() => loadOrders(token)} selectedId={selectedId} selectedOrder={selectedOrder} detailLoading={detailLoading} detailError={detailError} onSelect={selectOrder} draft={statusDraft} setDraft={(value) => { setStatusDraft(value); setStatusMessage(null); }} saveStatus={saveStatus} savingStatus={savingStatus} statusMessage={statusMessage} />}
       </div>
     </main>

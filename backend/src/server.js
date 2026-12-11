@@ -36,6 +36,23 @@ function sendError(response, status, message) {
   return response.status(status).json({ success: false, message });
 }
 
+async function attachStatusHistory(orders) {
+  if (!orders.length) return orders;
+  const orderIds = orders.map((order) => order.id);
+  const placeholders = orderIds.map(() => '?').join(', ');
+  const history = await all(
+    `SELECT id, order_id, previous_status, status, changed_by, changed_at
+     FROM order_status_history WHERE order_id IN (${placeholders}) ORDER BY changed_at ASC, id ASC`,
+    orderIds
+  );
+  const historyByOrder = new Map();
+  for (const entry of history) {
+    if (!historyByOrder.has(entry.order_id)) historyByOrder.set(entry.order_id, []);
+    historyByOrder.get(entry.order_id).push(entry);
+  }
+  return orders.map((order) => ({ ...order, status_history: historyByOrder.get(order.id) || [] }));
+}
+
 app.get('/api/health', async (request, response, next) => {
   try {
     await get('SELECT 1 AS database_ready');
@@ -101,7 +118,9 @@ app.post('/api/admin/uploads', requireAdmin, (request, response) => {
     const fileName = `${randomBytes(16).toString('hex')}${extensions[mime]}`;
     fs.writeFile(path.join(uploadDirectory, fileName), body.subarray(headerStart + 4, end), (error) => {
       if (error) return sendError(response, 500, 'Gambar gagal disimpan.');
-      return response.status(201).json({ success: true, data: { image_url: `${request.protocol}://${request.get('host')}/uploads/${fileName}` } });
+      // Simpan path relatif supaya gambar tetap bisa dimuat dari web, mobile,
+      // dan desktop meskipun API diakses lewat hostname/IP lokal yang berbeda.
+      return response.status(201).json({ success: true, data: { image_url: `/uploads/${fileName}` } });
     });
   });
 });
@@ -226,6 +245,10 @@ app.post('/api/orders', async (request, response, next) => {
       'INSERT INTO orders (customer_id, total, shipping_address) VALUES (?, ?, ?)',
       [savedCustomer.id, total, customer.address.trim()]
     );
+    await run(
+      'INSERT INTO order_status_history (order_id, previous_status, status, changed_by) VALUES (?, NULL, ?, ?)',
+      [orderResult.lastID, 'pending', 'system']
+    );
 
     for (const item of selected) {
       await run(
@@ -242,6 +265,7 @@ app.post('/api/orders', async (request, response, next) => {
        FROM orders JOIN customers ON customers.id = orders.customer_id WHERE orders.id = ?`,
       [orderResult.lastID]
     );
+    order.status_history = (await attachStatusHistory([order]))[0].status_history;
     response.status(201).json({ success: true, data: order });
   } catch (error) {
     try { await run('ROLLBACK'); } catch (_) { /* transaksi mungkin sudah selesai */ }
@@ -282,7 +306,7 @@ app.post('/api/orders/lookup', async (request, response, next) => {
         [phone]
       );
     }
-    response.json({ success: true, data: orders });
+    response.json({ success: true, data: await attachStatusHistory(orders) });
   } catch (error) { next(error); }
 });
 
@@ -305,10 +329,32 @@ app.patch('/api/orders/:id/status', requireAdmin, async (request, response, next
     return sendError(response, 400, 'Status pesanan tidak valid.');
   }
   try {
-    const result = await run('UPDATE orders SET status = ? WHERE id = ?', [request.body.status, request.params.id]);
-    if (!result.changes) return sendError(response, 404, 'Pesanan tidak ditemukan.');
-    response.json({ success: true, data: { id: Number(request.params.id), status: request.body.status } });
-  } catch (error) { next(error); }
+    await run('BEGIN IMMEDIATE');
+    const order = await get('SELECT status FROM orders WHERE id = ?', [request.params.id]);
+    if (!order) {
+      await run('ROLLBACK');
+      return sendError(response, 404, 'Pesanan tidak ditemukan.');
+    }
+    const readHistory = () => all(
+      `SELECT id, order_id, previous_status, status, changed_by, changed_at
+       FROM order_status_history WHERE order_id = ? ORDER BY changed_at ASC, id ASC`,
+      [request.params.id]
+    );
+    if (order.status === request.body.status) {
+      await run('COMMIT');
+      return response.json({ success: true, data: { id: Number(request.params.id), status: order.status, changed: false, status_history: await readHistory() } });
+    }
+    await run('UPDATE orders SET status = ? WHERE id = ?', [request.body.status, request.params.id]);
+    await run(
+      'INSERT INTO order_status_history (order_id, previous_status, status, changed_by) VALUES (?, ?, ?, ?)',
+      [request.params.id, order.status, request.body.status, 'admin']
+    );
+    await run('COMMIT');
+    response.json({ success: true, data: { id: Number(request.params.id), status: request.body.status, changed: true, status_history: await readHistory() } });
+  } catch (error) {
+    try { await run('ROLLBACK'); } catch (_) { /* transaksi mungkin sudah selesai */ }
+    next(error);
+  }
 });
 
 app.get('/api/orders/:id', requireAdmin, async (request, response, next) => {
@@ -326,6 +372,11 @@ app.get('/api/orders/:id', requireAdmin, async (request, response, next) => {
        FROM order_items JOIN products ON products.id = order_items.product_id WHERE order_items.order_id = ?`,
       [request.params.id]
     );
+    order.status_history = await all(
+      `SELECT id, order_id, previous_status, status, changed_by, changed_at
+       FROM order_status_history WHERE order_id = ? ORDER BY changed_at ASC, id ASC`,
+      [request.params.id]
+    );
     response.json({ success: true, data: order });
   } catch (error) { next(error); }
 });
@@ -340,7 +391,8 @@ app.use((error, request, response, next) => {
 
 initializeDatabase()
   .then(() => {
-    app.listen(port, '0.0.0.0', () => console.log(`Digidaw Tech API siap di port ${port}; untuk perangkat satu Wi-Fi gunakan IP komputer, misalnya http://192.168.x.x:${port}/api`));
+    const host = process.env.HOST || '0.0.0.0';
+    app.listen(port, host, () => console.log(`Digidaw Tech API siap di http://${host}:${port}/api`));
   })
   .catch((error) => {
     console.error('Gagal menyiapkan database:', error);

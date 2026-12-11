@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, Route, Routes, useParams } from 'react-router-dom';
-import { apiRequest, rupiah } from './api.js';
+import { apiRequest, resolveImageUrl, rupiah } from './api.js';
 
 function Header({ theme, setTheme }) {
   return <header className="site-header">
@@ -24,14 +24,25 @@ function Loading() { return <div className="loading"><span className="spinner" /
 
 function ProductArtwork({ product, large = false }) {
   const category = product.category.toLowerCase();
+  const imageUrl = resolveImageUrl(product.image_url);
+  const [imageFailed, setImageFailed] = useState(false);
+  useEffect(() => setImageFailed(false), [imageUrl]);
   return <div className={`product-art ${large ? 'large' : ''} art-${category.replace(/\s+/g, '-')}`}>
-    {product.image_url ? <img src={product.image_url} alt={product.name} /> : <>
+    {imageUrl && !imageFailed ? <img src={imageUrl} alt={product.name} onError={() => setImageFailed(true)} /> : <>
       <span className="art-label">{product.category}</span>
       <span className="art-name">{product.name.split(' ').slice(0, 3).join(' ')}</span>
       <span className="art-symbol">{category === 'processor' ? '◉' : category === 'ram' ? '▥' : category === 'ssd' ? '▰' : category === 'vga' ? '▰' : category === 'motherboard' ? '⌘' : 'ϟ'}</span>
       <span className="art-foot">DIGIDAW SELECT · 2026</span>
+      {imageFailed && <span className="art-image-error" title="Gunakan URL langsung ke file gambar, bukan halaman hasil pencarian.">Gambar tidak dapat dimuat</span>}
     </>}
   </div>;
+}
+
+function ProductImagePreview({ src, alt }) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [src]);
+  if (failed) return <p className="image-preview-error">Gambar tidak dapat dimuat. Pastikan URL mengarah langsung ke file gambar, bukan halaman hasil pencarian.</p>;
+  return <img className="image-upload-preview" src={src} alt={alt} onError={() => setFailed(true)} />;
 }
 
 function CatalogPage() {
@@ -176,6 +187,15 @@ function CheckoutPage() {
 
 const orderStatusLabels = { pending: 'Menunggu', processing: 'Diproses', completed: 'Selesai', cancelled: 'Dibatalkan' };
 
+function StatusHistory({ entries = [] }) {
+  if (!entries.length) return <p className="status-history-empty">Belum ada riwayat status.</p>;
+  return <ol className="status-history">{entries.map((entry) => {
+    const date = new Date(`${String(entry.changed_at).replace(' ', 'T')}Z`).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+    const title = entry.changed_by === 'system' ? 'Pesanan dibuat' : entry.changed_by === 'migration' ? 'Status awal tersimpan' : 'Status diperbarui admin';
+    return <li key={entry.id}><span className="history-marker" /><div><strong>{title}</strong><span>{entry.previous_status ? `${orderStatusLabels[entry.previous_status]} → ` : ''}{orderStatusLabels[entry.status] || entry.status}</span><time>{date}</time></div></li>;
+  })}</ol>;
+}
+
 function TrackOrdersPage() {
   const [identifier, setIdentifier] = useState(''); const [orders, setOrders] = useState([]);
   const [searched, setSearched] = useState(false); const [loading, setLoading] = useState(false); const [error, setError] = useState('');
@@ -203,6 +223,7 @@ function TrackOrdersPage() {
     {!loading && orders.length > 0 && <section className="tracking-results"><div className="tracking-results-heading"><p className="eyebrow">HASIL PENCARIAN</p><span>{orders.length} pesanan ditemukan</span></div>
       {orders.map((order) => <article className="tracking-card" key={order.id}><div className="tracking-card-top"><div><span className="eyebrow">ID PESANAN</span><strong>#{String(order.id).padStart(4, '0')}</strong></div><span className={`status-pill status-${order.status}`}>{orderStatusLabels[order.status] || order.status}</span></div>
         <div className="tracking-card-meta"><span>{new Date(`${order.created_at.replace(' ', 'T')}Z`).toLocaleString('id-ID')}</span><span>{order.item_count} produk</span></div><div className="tracking-card-total"><span>Total pesanan</span><strong>{rupiah(order.total)}</strong></div>
+        <div className="customer-status-history"><h3>Riwayat status</h3><StatusHistory entries={order.status_history} /></div>
       </article>)}
     </section>}
   </main>;
@@ -369,7 +390,7 @@ function AdminPage() {
     try {
       const result = await adminRequest(`/orders/${orderId}/status`, token, { method: 'PATCH', body: JSON.stringify({ status }) });
       setOrders((current) => current.map((order) => order.id === orderId ? { ...order, status: result.status } : order));
-      setSelectedOrder((current) => current ? { ...current, status: result.status } : current);
+      setSelectedOrder((current) => current ? { ...current, status: result.status, status_history: result.status_history || current.status_history } : current);
       setStatusSaveMessage('Status transaksi berhasil diperbarui.');
     } catch (err) {
       if (err.status === 401) handleAdminError(err);
@@ -420,8 +441,8 @@ function AdminPage() {
       <label>Kategori<select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>{['Processor', 'Motherboard', 'RAM', 'VGA', 'SSD', 'Power Supply'].map((item) => <option key={item}>{item}</option>)}</select></label>
       <label>Deskripsi<textarea rows="3" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Deskripsi singkat produk" /></label>
       <div className="form-grid"><label>Harga (rupiah)<input type="number" min="0" step="1" required value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} placeholder="1899000" /></label><label>Stok<input type="number" min="0" step="1" required value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} placeholder="10" /></label></div>
-      <label>URL gambar <span className="optional">atau unggah file</span><input type="url" value={form.image_url} onChange={(e) => { setForm({ ...form, image_url: e.target.value }); setImageFile(null); }} placeholder="https://..." /></label>
-      <label className="image-upload-field">File gambar <span className="optional">JPG, PNG, WEBP, GIF · maks. 5 MB</span><input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={(event) => { const file = event.target.files?.[0] || null; if (file && file.size > 5 * 1024 * 1024) { setImageFile(null); setError('Ukuran gambar maksimal 5 MB.'); event.target.value = ''; return; } setError(''); setImageFile(file); }} />{imageFile && <span className="image-upload-name">Dipilih: {imageFile.name}</span>}{form.image_url && !imageFile && <img className="image-upload-preview" src={form.image_url} alt="Pratinjau gambar produk" />}</label>
+      <label>URL langsung ke gambar <span className="optional">atau unggah file</span><input type="url" value={form.image_url} onChange={(e) => { setForm({ ...form, image_url: e.target.value }); setImageFile(null); }} placeholder="https://.../gambar.jpg" /></label>
+      <label className="image-upload-field">File gambar <span className="optional">JPG, PNG, WEBP, GIF · maks. 5 MB</span><input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={(event) => { const file = event.target.files?.[0] || null; if (file && file.size > 5 * 1024 * 1024) { setImageFile(null); setError('Ukuran gambar maksimal 5 MB.'); event.target.value = ''; return; } setError(''); setImageFile(file); }} />{imageFile && <span className="image-upload-name">Dipilih: {imageFile.name}</span>}{form.image_url && !imageFile && <ProductImagePreview src={resolveImageUrl(form.image_url)} alt="Pratinjau gambar produk" />}</label>
       <div className="admin-form-actions"><button className="button button-dark" disabled={saving}>{uploadingImage ? 'Mengunggah gambar...' : saving ? 'Menyimpan...' : editingId ? 'Simpan perubahan' : 'Tambah produk'} <span>↗</span></button>{editingId && <button type="button" className="button button-outline" onClick={resetForm}>Batal</button>}</div>
     </form><section className="admin-list"><div className="admin-list-heading"><div><p className="eyebrow">KATALOG AKTIF</p><h2>Semua produk <span>({products.length})</span></h2></div><button className="refresh-button" onClick={loadProducts}>↻ Segarkan</button></div>
       {loading ? <Loading /> : <div className="admin-products">{products.map((product) => <article className="admin-product" key={product.id}><div className="admin-product-art"><ProductArtwork product={product} /></div><div className="admin-product-info"><strong>{product.name}</strong><span>{product.category} · {product.stock} stok</span><b>{rupiah(product.price)}</b></div><div className="admin-actions"><button onClick={() => startEdit(product)}>Edit</button><button className="delete-action" onClick={() => deleteProduct(product)}>Hapus</button></div></article>)}</div>}
@@ -435,7 +456,7 @@ function AdminPage() {
           {selectedOrderId === order.id && <tr className="order-expanded-row"><td colSpan="7">{orderDetailLoading ? <Loading /> : orderDetailError ? <Notice>{orderDetailError}</Notice> : selectedOrder && <div className="expanded-order"><div className="expanded-order-heading"><div><span className="eyebrow">DETAIL PESANAN #{selectedOrder.id.toString().padStart(4, '0')}</span><strong>{selectedOrder.customer_name}</strong><span>{selectedOrder.email} · {selectedOrder.phone}</span><span className="expanded-address">{selectedOrder.shipping_address}</span></div>
             <div className="status-control"><label htmlFor={`status-${selectedOrder.id}`}>Status transaksi</label><select id={`status-${selectedOrder.id}`} value={statusDrafts[selectedOrder.id] || selectedOrder.status} onChange={(event) => { setStatusDrafts((current) => ({ ...current, [selectedOrder.id]: event.target.value })); setStatusSaveMessage(''); }}><option value="pending">Menunggu</option><option value="processing">Diproses</option><option value="completed">Selesai</option><option value="cancelled">Dibatalkan</option></select><button className="button button-dark" type="button" disabled={statusSaving} onClick={() => saveOrderStatus(selectedOrder.id)}>{statusSaving ? 'Menyimpan...' : 'Simpan status'}</button></div></div>
             {statusSaveMessage && <div className={`status-save-message ${statusSaveMessage.includes('berhasil') ? 'success' : 'error'}`}>{statusSaveMessage}</div>}
-            <div className="expanded-items">{selectedOrder.items.map((item) => <div className="expanded-item" key={item.product_id}><span>{item.product_name} <small>{rupiah(item.unit_price)} × {item.quantity}</small></span><strong>{rupiah(item.subtotal)}</strong></div>)}</div><div className="expanded-total"><span>Total pesanan</span><strong>{rupiah(selectedOrder.total)}</strong></div></div>}</td></tr>}</Fragment>)}</tbody></table></div>}
+            <div className="expanded-items">{selectedOrder.items.map((item) => <div className="expanded-item" key={item.product_id}><span>{item.product_name} <small>{rupiah(item.unit_price)} × {item.quantity}</small></span><strong>{rupiah(item.subtotal)}</strong></div>)}</div><div className="expanded-total"><span>Total pesanan</span><strong>{rupiah(selectedOrder.total)}</strong></div><div className="admin-status-history"><h3>Riwayat perubahan status</h3><StatusHistory entries={selectedOrder.status_history} /></div></div>}</td></tr>}</Fragment>)}</tbody></table></div>}
     </section>}
     </div></main>
   </div>;

@@ -9,6 +9,7 @@ Website e-commerce sederhana untuk katalog komponen PC. Frontend menggunakan Rea
 - Checkout tanpa login dengan alamat pelanggan, pilihan beberapa produk, dan kuantitas. Dialog sukses menampilkan ID pesanan untuk disalin.
 - Backend menghitung ulang harga, memvalidasi stok, menyimpan customer/pesanan/item dalam satu transaksi, lalu mengurangi stok.
 - Admin dapat mengelola produk, melihat semua riwayat transaksi, mengubah status, mencari pelanggan/nomor, dan memfilter status.
+- Setiap perubahan status dicatat secara atomik di riwayat status dan ditampilkan di web admin, desktop admin, serta pelacakan pesanan mobile/web.
 - Customer dapat mengecek status pesanan lewat menu Cek pesanan menggunakan ID, email, atau nomor telepon tanpa melihat riwayat umum.
 - Aplikasi mobile Expo khusus customer menggunakan API dan database backend yang sama dengan website. Status pesanan diperbarui otomatis saat layar pelacakan terbuka.
 - Tampilan responsif dengan warna putih, biru, dan hitam tanpa gradient.
@@ -138,13 +139,14 @@ Respons sukses berbentuk `{ "success": true, "data": ... }`; respons error berbe
 2. Buka URL `/admin` secara langsung dan masuk menggunakan kredensial demo. Tambahkan produk; pastikan produk muncul di katalog setelah disimpan. Coba edit dan hapus.
 3. Buka Checkout, isi nama/email/telepon/alamat, pilih lebih dari satu produk dan kuantitas, lalu buat pesanan. Salin ID dari dialog “Checkout berhasil”.
 4. Buka menu Cek pesanan dan cari dengan ID, email, atau telepon.
-5. Buka `/admin` → Riwayat transaksi. Cari/filter pesanan, buka detail, ubah status, lalu cek status yang sama tampil di menu Cek pesanan.
+5. Buka `/admin` → Riwayat transaksi. Cari/filter pesanan, buka detail, ubah status dua kali, lalu cek seluruh urutan status tampil di detail admin desktop/web dan pelacakan customer web/mobile. Perubahan klien lain muncul setelah refresh berkala.
 6. Ulangi checkout melebihi stok untuk melihat validasi server. Pesanan yang gagal tidak mengurangi stok.
 
 ## Catatan
 
 - Harga disimpan sebagai integer rupiah.
 - Foreign key SQLite diaktifkan pada koneksi aplikasi.
+- Tabel `order_status_history` dibuat dan diisi status awal pesanan lama secara otomatis saat backend start. Perubahan status baru dan baris riwayatnya disimpan dalam satu transaksi; menyimpan status yang sama tidak membuat entri duplikat.
 - Riwayat pesanan mempertahankan produk yang dibeli; produk yang sudah direferensikan pesanan tidak dapat dihapus.
 - Alamat checkout disimpan sebagai snapshot `shipping_address` pada setiap pesanan. Database yang sudah ada dimigrasikan otomatis saat backend dijalankan.
 - Sesi admin tersimpan di memori backend dan berakhir saat logout atau backend dimulai ulang.

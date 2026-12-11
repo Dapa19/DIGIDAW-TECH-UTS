@@ -1,5 +1,20 @@
 const bridge = window.digidawDesktop;
 
+export function resolveImageUrl(imageUrl, apiBaseUrl = 'http://localhost:3000/api') {
+  if (!imageUrl) return '';
+  const apiOrigin = apiBaseUrl.replace(/\/api\/?$/, '');
+  if (imageUrl.startsWith('/')) return `${apiOrigin}${imageUrl}`;
+  try {
+    const parsed = new URL(imageUrl);
+    if (['localhost', '127.0.0.1'].includes(parsed.hostname)) {
+      return `${apiOrigin}${parsed.pathname}${parsed.search}${parsed.hash}`;
+    }
+  } catch (_) {
+    return imageUrl;
+  }
+  return imageUrl;
+}
+
 export async function apiRequest(path, { token, method = 'GET', body } = {}) {
   if (!bridge?.request) throw new Error('Jembatan Electron tidak tersedia. Buka aplikasi melalui Electron.');
   const result = await bridge.request({ path, token, method, body });
