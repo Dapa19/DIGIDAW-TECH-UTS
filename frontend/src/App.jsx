@@ -41,13 +41,17 @@ function CatalogPage() {
   const [category, setCategory] = useState('Semua');
   const [query, setQuery] = useState('');
   const categories = ['Semua', ...new Set(products.map((item) => item.category))];
-  async function loadProducts() {
-    setLoading(true); setError('');
-    try { setProducts(await apiRequest('/products')); }
-    catch (err) { setError(err.message); }
-    finally { setLoading(false); }
+  async function loadProducts(silent = false) {
+    if (!silent) { setLoading(true); setError(''); }
+    try { setProducts(await apiRequest('/products')); setError(''); }
+    catch (err) { if (!silent) setError(err.message); }
+    finally { if (!silent) setLoading(false); }
   }
-  useEffect(() => { loadProducts(); }, []);
+  useEffect(() => {
+    loadProducts();
+    const interval = setInterval(() => loadProducts(true), 15000);
+    return () => clearInterval(interval);
+  }, []);
   const visible = products.filter((product) => (category === 'Semua' || product.category === category)
     && product.name.toLowerCase().includes(query.toLowerCase()));
   return <>
@@ -80,7 +84,13 @@ function CatalogPage() {
 function ProductPage() {
   const { id } = useParams();
   const [product, setProduct] = useState(null); const [error, setError] = useState(''); const [loading, setLoading] = useState(true);
-  useEffect(() => { apiRequest(`/products/${id}`).then(setProduct).catch((err) => setError(err.message)).finally(() => setLoading(false)); }, [id]);
+  useEffect(() => {
+    let active = true;
+    const load = () => apiRequest(`/products/${id}`).then((data) => { if (active) { setProduct(data); setError(''); } }).catch((err) => { if (active) setError(err.message); }).finally(() => { if (active) setLoading(false); });
+    load();
+    const interval = setInterval(load, 15000);
+    return () => { active = false; clearInterval(interval); };
+  }, [id]);
   if (loading) return <main className="page-shell"><Loading /></main>;
   if (error) return <main className="page-shell"><Notice>{error}</Notice><Link to="/" className="text-link">← Kembali ke katalog</Link></main>;
   return <main className="page-shell"><Link to="/" className="back-link">← Kembali ke katalog</Link><section className="product-detail">
@@ -102,9 +112,21 @@ function CheckoutPage() {
   const [loading, setLoading] = useState(true); const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(''); const [success, setSuccess] = useState(null);
   const [copiedOrderId, setCopiedOrderId] = useState(false); const [copyError, setCopyError] = useState('');
-  useEffect(() => { apiRequest('/products').then((data) => {
-    setProducts(data); if (initialProductId) setQuantities({ [initialProductId]: 1 });
-  }).catch((err) => setError(err.message)).finally(() => setLoading(false)); }, []);
+  useEffect(() => {
+    let firstLoad = true;
+    let active = true;
+    const load = () => apiRequest('/products').then((data) => {
+      if (!active) return;
+      setProducts(data);
+      if (firstLoad && initialProductId) setQuantities({ [initialProductId]: 1 });
+    }).catch((err) => { if (active && firstLoad) setError(err.message); }).finally(() => {
+      if (active && firstLoad) setLoading(false);
+      firstLoad = false;
+    });
+    load();
+    const interval = setInterval(load, 15000);
+    return () => { active = false; clearInterval(interval); };
+  }, []);
   const selected = products.filter((product) => Number(quantities[product.id]) > 0);
   const estimate = selected.reduce((sum, product) => sum + product.price * Number(quantities[product.id]), 0);
   function updateCustomer(event) { setCustomer({ ...customer, [event.target.name]: event.target.value }); }
@@ -157,14 +179,22 @@ const orderStatusLabels = { pending: 'Menunggu', processing: 'Diproses', complet
 function TrackOrdersPage() {
   const [identifier, setIdentifier] = useState(''); const [orders, setOrders] = useState([]);
   const [searched, setSearched] = useState(false); const [loading, setLoading] = useState(false); const [error, setError] = useState('');
+  const [lastLookup, setLastLookup] = useState('');
   async function searchOrders(event) {
     event.preventDefault(); setLoading(true); setError(''); setOrders([]); setSearched(true);
+    setLastLookup(identifier.trim());
     try {
       const matches = await apiRequest('/orders/lookup', { method: 'POST', body: JSON.stringify({ identifier }) });
       setOrders(matches);
     } catch (err) { setError(err.message); }
     finally { setLoading(false); }
   }
+  useEffect(() => {
+    if (!searched || !lastLookup) return undefined;
+    const interval = setInterval(() => apiRequest('/orders/lookup', { method: 'POST', body: JSON.stringify({ identifier: lastLookup }) })
+      .then(setOrders).catch((err) => setError(err.message)), 10000);
+    return () => clearInterval(interval);
+  }, [searched, lastLookup]);
   return <main className="page-shell track-page"><div className="page-title"><p className="eyebrow">PEMBARUAN PESANAN</p><h1>Cek pesanan<span className="blue-period">.</span></h1><p>Masukkan ID pesanan, email, atau nomor telepon yang dipakai saat checkout.</p></div>
     <form className="track-search-form" onSubmit={searchOrders}><label htmlFor="order-identifier">ID pesanan / email / nomor telepon</label><div className="track-search-controls"><input id="order-identifier" value={identifier} onChange={(event) => setIdentifier(event.target.value)} required placeholder="Contoh: #0007 atau nama@email.com" /><button className="button button-dark" disabled={loading}>{loading ? 'Mencari...' : 'Cari pesanan'} <span>⌕</span></button></div><p>Riwayat hanya ditampilkan untuk data yang cocok dengan pencarian Anda.</p></form>
     <Notice>{error}</Notice>
@@ -254,6 +284,29 @@ function AdminPage() {
   useEffect(() => {
     if (isAuthenticated && tab === 'orders') loadOrders();
   }, [isAuthenticated, tab]);
+
+  useEffect(() => {
+    if (!isAuthenticated) return undefined;
+    const interval = setInterval(async () => {
+      try {
+        if (tab === 'products') setProducts(await apiRequest('/products'));
+        if (tab === 'orders') {
+          setOrders(await adminRequest('/orders', token));
+          if (selectedOrderId) {
+            const detail = await adminRequest(`/orders/${selectedOrderId}`, token);
+            setSelectedOrder(detail);
+            setStatusDrafts((current) => ({
+              ...current,
+              [selectedOrderId]: current[selectedOrderId] === selectedOrder?.status ? detail.status : current[selectedOrderId]
+            }));
+          }
+        }
+      } catch (err) {
+        if (err.status === 401) handleAdminError(err);
+      }
+    }, 10000);
+    return () => clearInterval(interval);
+  }, [isAuthenticated, tab, token, selectedOrderId, selectedOrder?.status]);
 
   async function signIn(event) {
     event.preventDefault(); setLoginLoading(true); setLoginError('');

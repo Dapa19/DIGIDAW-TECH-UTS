@@ -247,11 +247,18 @@ export default function App() {
   }, [lastLookup, loadProducts]);
   useEffect(() => {
     const timer = setInterval(() => {
-      if (page === 'catalog') loadProducts().catch(() => {});
+      if (['catalog', 'detail', 'cart', 'checkout'].includes(page)) {
+        loadProducts().then((data) => {
+          if (page === 'detail' && selectedProduct) {
+            const latestProduct = data.find((product) => product.id === selectedProduct.id);
+            if (latestProduct) setSelectedProduct(latestProduct);
+          }
+        }).catch(() => {});
+      }
       if (lastLookup && page === 'track') refreshOrders(lastLookup, true).catch(() => {});
     }, 10000);
     return () => clearInterval(timer);
-  }, [page, lastLookup, loadProducts]);
+  }, [page, lastLookup, loadProducts, selectedProduct]);
 
   const refreshOrders = useCallback(async (value, quiet = false) => {
     if (!value?.trim()) return;

@@ -3,3 +3,6 @@ node_modules/
 .env.*
 !.env.example
 *.log
+desktop/dist/
+desktop/release/
+frontend/dist/

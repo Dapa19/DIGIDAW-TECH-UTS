@@ -61,6 +61,28 @@ Aplikasi Expo berada di folder `mobile/`. Aplikasi ini hanya untuk customer dan 
 
 `mobile/.env` berisi override alamat lokal dan tidak di-commit. Jika ponsel tidak tersambung, pastikan IP hotspot Mac benar, backend aktif, firewall macOS mengizinkan koneksi masuk Node.js, dan hotspot tidak mengaktifkan client isolation untuk perangkat yang terhubung.
 
+## Aplikasi admin desktop (Electron)
+
+Aplikasi desktop khusus admin menggunakan API dan database yang sama dengan website dan mobile. Perubahan produk dan status pesanan disimpan oleh backend, lalu katalog/riwayat di klien lain diperbarui melalui refresh berkala. Backend harus tetap hidup dan dapat dijangkau.
+
+Terminal 1, jalankan backend seperti langkah di atas. Terminal 2:
+
+```bash
+cd desktop
+npm install
+npm run dev
+```
+
+Panel desktop dapat login, tambah/edit/hapus produk, unggah gambar, mencari dan memfilter transaksi, melihat detail pelanggan/item/alamat, serta mengubah status. Desktop memuat ulang tab aktif setiap 10 detik. API default adalah `http://localhost:3000/api`; untuk backend di alamat lain, jalankan dengan `DIGIDAW_API_URL=http://ALAMAT-BACKEND:3000/api npm run dev`.
+
+Untuk membuat installer pada komputer yang menjalankan perintah:
+
+```bash
+npm run dist
+```
+
+Installer macOS dihasilkan sebagai DMG. Backend tetap perlu dijalankan terpisah dan aplikasi desktop harus dikonfigurasi untuk alamat API yang dapat dijangkaunya.
+
 ## Endpoint API
 
 Semua endpoint memakai prefix `http://localhost:3000/api`.
