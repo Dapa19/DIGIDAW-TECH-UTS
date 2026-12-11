@@ -4,6 +4,7 @@ import {
   RefreshControl, SafeAreaView, ScrollView, StatusBar, StyleSheet, Text,
   TextInput, View
 } from 'react-native';
+import { HomeIcon, ReceiptPercentIcon, ShoppingCartIcon } from 'react-native-heroicons/solid';
 import { apiRequest, resolveImageUrl, rupiah } from './src/api';
 
 const BLUE = '#2458dc';
@@ -32,7 +33,7 @@ function Header({ onCart, cartCount, onHome }) {
   return <View style={styles.header}>
     <Pressable onPress={onHome} accessibilityRole="button" accessibilityLabel="Ke katalog"><Brand /></Pressable>
     <Pressable onPress={onCart} style={styles.headerCart} accessibilityRole="button" accessibilityLabel={`Keranjang, ${cartCount} produk`}>
-      <Text style={styles.headerCartIcon}>▢</Text><Text style={styles.headerCartText}>Keranjang</Text>
+      <ShoppingCartIcon size={19} color={INK} /><Text style={styles.headerCartText}>Keranjang</Text>
       {cartCount > 0 && <View style={styles.cartBadge}><Text style={styles.cartBadgeText}>{cartCount}</Text></View>}
     </Pressable>
   </View>;
@@ -77,14 +78,20 @@ function EmptyState({ title, body, action, onAction }) {
   return <View style={styles.emptyState}><View style={styles.emptyIcon}><Text style={styles.emptyIconText}>○</Text></View><Text style={styles.emptyTitle}>{title}</Text><Text style={styles.emptyBody}>{body}</Text>{action && <Button onPress={onAction} style={styles.emptyButton}>{action}</Button>}</View>;
 }
 
+function NavIcon({ name, active }) {
+  const color = active ? BLUE : '#8994a4';
+  const Icon = name === 'cart' ? ShoppingCartIcon : name === 'receipt' ? ReceiptPercentIcon : HomeIcon;
+  return <Icon size={21} color={color} />;
+}
+
 function TabBar({ active, onNavigate, cartCount }) {
   const items = [
-    { key: 'catalog', icon: '⌂', label: 'Beranda' },
-    { key: 'checkout', icon: '▢', label: 'Keranjang', badge: cartCount },
-    { key: 'track', icon: '◷', label: 'Pesanan' }
+    { key: 'catalog', icon: 'home', label: 'Beranda' },
+    { key: 'checkout', icon: 'cart', label: 'Keranjang', badge: cartCount },
+    { key: 'track', icon: 'receipt', label: 'Pesanan' }
   ];
-  return <View style={styles.tabBar}>{items.map((item) => <Pressable key={item.key} style={styles.tabItem} onPress={() => onNavigate(item.key)}>
-    <View><Text style={[styles.tabIcon, active === item.key && styles.tabIconActive]}>{item.icon}</Text>{item.badge > 0 && <View style={styles.tabBadge}><Text style={styles.tabBadgeText}>{item.badge}</Text></View>}</View>
+  return <View style={styles.tabBar}>{items.map((item) => <Pressable key={item.key} style={styles.tabItem} onPress={() => onNavigate(item.key)} accessibilityRole="button" accessibilityLabel={item.label}>
+    <View><NavIcon name={item.icon} active={active === item.key} />{item.badge > 0 && <View style={styles.tabBadge}><Text style={styles.tabBadgeText}>{item.badge}</Text></View>}</View>
     <Text style={[styles.tabLabel, active === item.key && styles.tabLabelActive]}>{item.label}</Text>
   </Pressable>)}</View>;
 }
@@ -332,7 +339,7 @@ export default function App() {
   const navigate = (target) => {
     if (target === 'checkout') {
       setCheckoutError('');
-      setPage(cartCount > 0 ? 'cart' : 'catalog');
+      setPage('cart');
       return;
     }
     if (target === 'track') {
@@ -385,5 +392,5 @@ const styles = StyleSheet.create({
   formSectionTitle: { color: BLUE, fontSize: 9, letterSpacing: 1, fontWeight: '800', marginBottom: 10 }, customerSectionTitle: { marginTop: 23 }, checkoutLine: { flexDirection: 'row', justifyContent: 'space-between', gap: 10, paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: LINE }, checkoutProductName: { flex: 1, color: INK, fontSize: 11, lineHeight: 17 }, checkoutQuantity: { color: MUTED }, checkoutSubtotal: { color: INK, fontSize: 10, fontWeight: '700' }, checkoutTotal: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 13, paddingBottom: 7 }, field: { marginTop: 13 }, fieldLabel: { color: INK, fontSize: 11, fontWeight: '700', marginBottom: 7 }, textInput: { minHeight: 47, borderWidth: 1, borderColor: LINE, paddingHorizontal: 12, color: INK, fontSize: 12, backgroundColor: '#fff' }, textArea: { minHeight: 92, paddingTop: 12 }, checkoutPrivacy: { color: MUTED, fontSize: 9, lineHeight: 15, marginTop: 14 },
   successScreen: { flex: 1, justifyContent: 'center', padding: 24 }, successIcon: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: '#eaf6f0', marginBottom: 22 }, successIconText: { color: '#26724f', fontSize: 29, fontWeight: '600' }, successTitle: { color: INK, fontSize: 28, fontWeight: '800', letterSpacing: -0.8 }, successDescription: { color: MUTED, fontSize: 12, lineHeight: 19, marginTop: 10 }, orderCodeCard: { borderWidth: 1, borderColor: LINE, backgroundColor: '#f8faff', padding: 17, marginTop: 21, alignItems: 'center' }, orderCodeLabel: { color: MUTED, fontSize: 8, letterSpacing: 0.9, fontWeight: '700', textAlign: 'center' }, orderCode: { color: INK, fontSize: 31, fontWeight: '800', letterSpacing: 1.5, marginTop: 8 }, successTotal: { color: MUTED, fontSize: 11, marginTop: 15 }, successTotalValue: { color: INK, fontWeight: '800' },
   lookupCard: { borderWidth: 1, borderColor: LINE, padding: 15, marginBottom: 18 }, lookupHint: { color: MUTED, fontSize: 9, marginTop: 10, lineHeight: 14 }, inlineLoading: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 18 }, resultsSection: { marginTop: 6 }, resultHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }, refreshText: { color: BLUE, fontSize: 10, fontWeight: '700' }, orderCard: { borderWidth: 1, borderColor: LINE, padding: 15, marginBottom: 10 }, orderCardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, orderMetaLabel: { color: MUTED, fontSize: 8, letterSpacing: 0.8 }, orderCardId: { color: INK, fontSize: 18, fontWeight: '800', marginTop: 3 }, statusPill: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14 }, statusText: { fontSize: 9, fontWeight: '700' }, orderMetaRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 13, marginTop: 11, borderTopWidth: 1, borderBottomWidth: 1, borderColor: LINE }, orderMetaValue: { color: MUTED, fontSize: 9 }, orderTotalRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 12 }, orderTotalValue: { color: INK, fontSize: 13, fontWeight: '800' }, autoRefreshNote: { color: MUTED, fontSize: 9, textAlign: 'center', marginTop: 4 },
-  tabBar: { height: 61, borderTopWidth: 1, borderTopColor: LINE, flexDirection: 'row', backgroundColor: '#fff', justifyContent: 'space-around', alignItems: 'center' }, tabItem: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3 }, tabIcon: { color: '#8994a4', fontSize: 20, lineHeight: 23 }, tabIconActive: { color: BLUE }, tabLabel: { color: '#8994a4', fontSize: 9, fontWeight: '600' }, tabLabelActive: { color: BLUE, fontWeight: '800' }, tabBadge: { position: 'absolute', right: -8, top: -3, width: 14, height: 14, borderRadius: 7, backgroundColor: BLUE, alignItems: 'center', justifyContent: 'center' }, tabBadgeText: { color: '#fff', fontSize: 8, fontWeight: '800' }
+  tabBar: { height: 61, borderTopWidth: 1, borderTopColor: LINE, flexDirection: 'row', backgroundColor: '#fff', justifyContent: 'space-around', alignItems: 'center' }, tabItem: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3 }, tabIcon: { color: '#8994a4', fontSize: 20, lineHeight: 23 }, tabIconActive: { color: BLUE }, cartNavIcon: { width: 24, height: 23, position: 'relative' }, cartHandle: { position: 'absolute', width: 7, height: 2, left: 1, top: 3, transform: [{ rotate: '45deg' }] }, cartStem: { position: 'absolute', width: 2, height: 14, left: 7, top: 4, transform: [{ rotate: '-13deg' }] }, cartBasket: { position: 'absolute', left: 9, top: 7, width: 13, height: 9, borderLeftWidth: 2, borderRightWidth: 2, borderBottomWidth: 2, transform: [{ skewX: '-10deg' }] }, cartWheel: { position: 'absolute', width: 4, height: 4, borderRadius: 2, bottom: 0 }, cartWheelLeft: { left: 11 }, cartWheelRight: { right: 1 }, receiptNavIcon: { width: 16, height: 20, borderWidth: 1.7, borderRadius: 2, alignItems: 'center', justifyContent: 'center', gap: 3 }, receiptLine: { width: 8, height: 1.5, borderRadius: 1 }, receiptLineShort: { width: 6 }, tabLabel: { color: '#8994a4', fontSize: 9, fontWeight: '600' }, tabLabelActive: { color: BLUE, fontWeight: '800' }, tabBadge: { position: 'absolute', right: -8, top: -3, width: 14, height: 14, borderRadius: 7, backgroundColor: BLUE, alignItems: 'center', justifyContent: 'center' }, tabBadgeText: { color: '#fff', fontSize: 8, fontWeight: '800' }
 });
