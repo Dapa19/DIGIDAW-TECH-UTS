@@ -74,7 +74,7 @@ function Login({ onLogin, busy, error, apiUrl }) {
 function ProductForm({ form, setForm, editingId, saving, error, success, onSave, onReset, apiUrl }) {
   const [imageFile, setImageFile] = useState(null);
   const [fileError, setFileError] = useState('');
-  const previewUrl = useMemo(() => imageFile ? URL.createObjectURL(imageFile) : resolveImageUrl(form.image_url, apiUrl), [imageFile, form.image_url, apiUrl]);
+  const previewUrl = useMemo(() => imageFile ? URL.createObjectURL(imageFile) : resolveImageUrl(form.image_url, apiUrl, editingId), [imageFile, form.image_url, apiUrl, editingId]);
   useEffect(() => () => { if (previewUrl?.startsWith('blob:')) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
   useEffect(() => { setImageFile(null); setFileError(''); }, [editingId]);
 
@@ -114,7 +114,7 @@ function ProductPanel({ products, loading, formProps, onRefresh, onEdit, onDelet
       </div>
       {loading ? <div className="loading-state"><span className="spinner" /> Memuat produk...</div> : products.length === 0 ? <div className="empty-state"><CubeIcon /><h3>Belum ada produk</h3><p>Tambahkan produk melalui formulir di samping.</p></div> :
         <div className="product-list">{products.map((product) => <article className="product-row" key={product.id}>
-          <div className="product-image"><ProductImage src={resolveImageUrl(product.image_url, apiUrl)} alt={product.name} /></div>
+          <div className="product-image"><ProductImage src={resolveImageUrl(product.image_url, apiUrl, product.id)} alt={product.name} /></div>
           <div className="product-meta"><span className="category-tag">{product.category}</span><strong>{product.name}</strong><span className="product-stock">Stok {product.stock}</span></div>
           <div className="product-price">{rupiah(product.price)}</div>
           <div className="row-actions"><button type="button" className="icon-button" title="Edit produk" aria-label={`Edit ${product.name}`} onClick={() => onEdit(product)}><PencilSquareIcon /></button><button type="button" className="icon-button danger" title="Hapus produk" aria-label={`Hapus ${product.name}`} onClick={() => onDelete(product)}><TrashIcon /></button></div>

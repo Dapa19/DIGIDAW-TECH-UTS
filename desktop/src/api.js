@@ -1,12 +1,18 @@
 const bridge = window.digidawDesktop;
 
-export function resolveImageUrl(imageUrl, apiBaseUrl = 'http://localhost:3000/api') {
+export function resolveImageUrl(imageUrl, apiBaseUrl = 'http://localhost:3000/api', productId) {
   if (!imageUrl) return '';
   const apiOrigin = apiBaseUrl.replace(/\/api\/?$/, '');
+  if (productId) {
+    const value = String(imageUrl).trim();
+    let hash = 0;
+    for (let index = 0; index < value.length; index += 1) hash = ((hash << 5) - hash + value.charCodeAt(index)) | 0;
+    return `${apiOrigin}/product-images/${encodeURIComponent(productId)}?v=${(hash >>> 0).toString(36)}`;
+  }
   if (imageUrl.startsWith('/')) return `${apiOrigin}${imageUrl}`;
   try {
     const parsed = new URL(imageUrl);
-    if (['localhost', '127.0.0.1'].includes(parsed.hostname)) {
+    if (parsed.pathname.startsWith('/uploads/') || ['localhost', '127.0.0.1'].includes(parsed.hostname)) {
       return `${apiOrigin}${parsed.pathname}${parsed.search}${parsed.hash}`;
     }
   } catch (_) {

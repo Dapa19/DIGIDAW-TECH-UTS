@@ -2,12 +2,18 @@ const browserHost = typeof window !== 'undefined' ? window.location.hostname : '
 export const API_BASE_URL = import.meta.env.VITE_API_URL || `http://${browserHost}:3000/api`;
 const API_ORIGIN = API_BASE_URL.replace(/\/api\/?$/, '');
 
-export function resolveImageUrl(imageUrl) {
+export function resolveImageUrl(imageUrl, productId) {
   if (!imageUrl) return '';
+  if (productId) {
+    const value = String(imageUrl).trim();
+    let hash = 0;
+    for (let index = 0; index < value.length; index += 1) hash = ((hash << 5) - hash + value.charCodeAt(index)) | 0;
+    return `${API_ORIGIN}/product-images/${encodeURIComponent(productId)}?v=${(hash >>> 0).toString(36)}`;
+  }
   if (imageUrl.startsWith('/')) return `${API_ORIGIN}${imageUrl}`;
   try {
     const parsed = new URL(imageUrl);
-    if (['localhost', '127.0.0.1'].includes(parsed.hostname)) {
+    if (parsed.pathname.startsWith('/uploads/') || ['localhost', '127.0.0.1'].includes(parsed.hostname)) {
       return `${API_ORIGIN}${parsed.pathname}${parsed.search}${parsed.hash}`;
     }
   } catch (_) {

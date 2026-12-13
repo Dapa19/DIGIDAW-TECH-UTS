@@ -1,8 +1,10 @@
 const express = require('express');
 const cors = require('cors');
 const { randomBytes } = require('node:crypto');
+const { lookup } = require('node:dns/promises');
 const fs = require('node:fs');
 const path = require('node:path');
+const { isIP } = require('node:net');
 const { all, database, get, initializeDatabase, run } = require('./db');
 
 const app = express();
@@ -35,6 +37,111 @@ app.use('/api', (request, response, next) => {
 function sendError(response, status, message) {
   return response.status(status).json({ success: false, message });
 }
+
+function isPublicAddress(address) {
+  const version = isIP(address);
+  if (version === 4) {
+    const [a, b] = address.split('.').map(Number);
+    return !(a === 0 || a === 10 || a === 127 || a >= 224
+      || (a === 100 && b >= 64 && b <= 127)
+      || (a === 169 && b === 254)
+      || (a === 172 && b >= 16 && b <= 31)
+      || (a === 192 && (b === 0 || b === 168))
+      || (a === 198 && (b === 18 || b === 19)));
+  }
+  if (version === 6) {
+    // Allow only IPv6 global unicast addresses (2000::/3).
+    const firstBlock = Number.parseInt(address.split(':')[0] || '0', 16);
+    return firstBlock >= 0x2000 && firstBlock <= 0x3fff;
+  }
+  return false;
+}
+
+async function validatePublicImageUrl(value) {
+  let url;
+  try { url = new URL(value); } catch (_) { throw new Error('URL gambar tidak valid.'); }
+  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
+    throw new Error('URL gambar harus memakai HTTP atau HTTPS.');
+  }
+  const hostname = url.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (hostname === 'localhost' || hostname.endsWith('.localhost') || hostname.endsWith('.local')) {
+    throw new Error('Host gambar tidak diizinkan.');
+  }
+  const addresses = isIP(hostname) ? [{ address: hostname }] : await lookup(hostname, { all: true });
+  if (!addresses.length || addresses.some(({ address }) => !isPublicAddress(address))) {
+    throw new Error('Alamat server gambar tidak diizinkan.');
+  }
+  return url;
+}
+
+async function fetchRemoteProductImage(sourceUrl) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000);
+  let currentUrl = sourceUrl;
+  try {
+    for (let redirectCount = 0; redirectCount <= 4; redirectCount += 1) {
+      const url = await validatePublicImageUrl(currentUrl);
+      const result = await fetch(url, {
+        redirect: 'manual',
+        signal: controller.signal,
+        headers: {
+          Accept: 'image/avif,image/webp,image/png,image/jpeg,image/gif,image/*;q=0.8',
+          'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+        }
+      });
+      if (result.status >= 300 && result.status < 400) {
+        const location = result.headers.get('location');
+        if (!location || redirectCount === 4) throw new Error('URL gambar terlalu banyak dialihkan.');
+        currentUrl = new URL(location, url).toString();
+        continue;
+      }
+      if (!result.ok) throw new Error('Server gambar tidak berhasil merespons.');
+      const contentType = (result.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+      if (!contentType.startsWith('image/')) throw new Error('URL yang disimpan bukan file gambar langsung.');
+      const contentLength = Number(result.headers.get('content-length'));
+      if (Number.isFinite(contentLength) && contentLength > 5 * 1024 * 1024) {
+        await result.body?.cancel();
+        throw new Error('Ukuran gambar eksternal melebihi 5 MB.');
+      }
+      const image = Buffer.from(await result.arrayBuffer());
+      if (image.length > 5 * 1024 * 1024) throw new Error('Ukuran gambar eksternal melebihi 5 MB.');
+      return { image, contentType };
+    }
+    throw new Error('URL gambar terlalu banyak dialihkan.');
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+// Semua klien memakai URL gambar dari backend agar URL eksternal dan upload
+// lokal bisa dimuat konsisten di web, Expo Go, dan Electron.
+app.get('/product-images/:id', async (request, response) => {
+  const productId = Number(request.params.id);
+  if (!Number.isSafeInteger(productId) || productId < 1) return sendError(response, 400, 'ID produk tidak valid.');
+  try {
+    const product = await get('SELECT image_url FROM products WHERE id = ?', [productId]);
+    if (!product || !product.image_url) return sendError(response, 404, 'Gambar produk tidak ditemukan.');
+
+    let uploadPath = '';
+    try {
+      const imagePath = product.image_url.startsWith('/') ? product.image_url : new URL(product.image_url).pathname;
+      if (imagePath.startsWith('/uploads/')) uploadPath = path.join(uploadDirectory, path.basename(imagePath));
+    } catch (_) { /* URL eksternal akan diproses oleh image proxy di bawah. */ }
+
+    response.set('Cache-Control', 'public, max-age=900');
+    response.set('X-Content-Type-Options', 'nosniff');
+    if (uploadPath) {
+      if (!fs.existsSync(uploadPath)) return sendError(response, 404, 'File gambar produk tidak ditemukan di server.');
+      return response.sendFile(uploadPath);
+    }
+
+    const { image, contentType } = await fetchRemoteProductImage(product.image_url);
+    response.type(contentType).send(image);
+  } catch (error) {
+    const status = error.name === 'AbortError' ? 504 : 502;
+    return sendError(response, status, error.message || 'Gambar produk gagal dimuat dari sumbernya.');
+  }
+});
 
 async function attachStatusHistory(orders) {
   if (!orders.length) return orders;

@@ -54,11 +54,22 @@ function Notice({ message, success = false }) {
 }
 
 function ProductVisual({ product, large = false, compact = false }) {
-  const imageUrl = resolveImageUrl(product.image_url);
-  const [imageFailed, setImageFailed] = useState(false);
-  useEffect(() => setImageFailed(false), [imageUrl]);
+  const proxyImageUrl = resolveImageUrl(product.image_url, product.id);
+  const directImageUrl = resolveImageUrl(product.image_url);
+  const [imageAttempt, setImageAttempt] = useState(0);
+  const imageUrl = imageAttempt === 0 ? proxyImageUrl : directImageUrl;
+  const imageFailed = !imageUrl || imageAttempt > (directImageUrl && directImageUrl !== proxyImageUrl ? 1 : 0);
+  useEffect(() => setImageAttempt(0), [proxyImageUrl, directImageUrl]);
+  function handleImageError(event) {
+    if (imageAttempt === 0 && directImageUrl && directImageUrl !== proxyImageUrl) {
+      setImageAttempt(1);
+      return;
+    }
+    console.warn(`[Digidaw] Gambar produk ${product.id} gagal dimuat dari ${imageUrl}: ${event.nativeEvent?.error || 'unknown error'}`);
+    setImageAttempt(2);
+  }
   return <View style={[styles.productVisual, large && styles.productVisualLarge, compact && styles.productVisualCompact]}>
-    {imageUrl && !imageFailed ? <Image source={{ uri: imageUrl }} style={styles.productImage} resizeMode="contain" onError={() => setImageFailed(true)} /> : <>
+    {!imageFailed ? <Image source={{ uri: imageUrl }} style={styles.productImage} resizeMode="contain" onError={handleImageError} /> : <>
       <Text style={styles.visualCategory}>{product.category?.toUpperCase()}</Text>
       <View style={styles.visualChip}><Text style={styles.visualChipText}>{product.category?.toLowerCase() === 'processor' ? '◉' : product.category?.toLowerCase() === 'ram' ? '▥' : product.category?.toLowerCase() === 'motherboard' ? '⌘' : product.category?.toLowerCase() === 'power supply' ? 'ϟ' : '▰'}</Text></View>
       <Text style={styles.visualName} numberOfLines={2}>{product.name}</Text>

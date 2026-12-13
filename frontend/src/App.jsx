@@ -24,7 +24,7 @@ function Loading() { return <div className="loading"><span className="spinner" /
 
 function ProductArtwork({ product, large = false }) {
   const category = product.category.toLowerCase();
-  const imageUrl = resolveImageUrl(product.image_url);
+  const imageUrl = resolveImageUrl(product.image_url, product.id);
   const [imageFailed, setImageFailed] = useState(false);
   useEffect(() => setImageFailed(false), [imageUrl]);
   return <div className={`product-art ${large ? 'large' : ''} art-${category.replace(/\s+/g, '-')}`}>
