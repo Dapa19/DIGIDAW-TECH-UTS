@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, Route, Routes, useParams } from 'react-router-dom';
 import { apiRequest, resolveImageUrl, rupiah } from './api.js';
 
@@ -20,7 +20,12 @@ function Notice({ type = 'error', children }) {
   return <div className={`notice ${type}`} role="status">{children}</div>;
 }
 
-function Loading() { return <div className="loading"><span className="spinner" />Memuat data...</div>; }
+const MIN_SKELETON_DURATION = 1000;
+function waitForMinimumDuration(startedAt) {
+  return new Promise((resolve) => setTimeout(resolve, Math.max(0, MIN_SKELETON_DURATION - (Date.now() - startedAt))));
+}
+function ProductSkeletons() { return <div className="product-grid skeleton-grid" aria-label="Memuat produk" aria-busy="true">{Array.from({ length: 8 }, (_, index) => <div className="product-card skeleton-card" key={index}><div className="skeleton-block skeleton-art" /><div className="skeleton-meta"><i className="skeleton-block" /><i className="skeleton-block" /></div><i className="skeleton-block skeleton-name" /><div className="skeleton-bottom"><i className="skeleton-block" /><i className="skeleton-block skeleton-arrow" /></div></div>)}</div>; }
+function OrderSkeletons() { return <div className="tracking-results skeleton-orders" aria-label="Memuat pesanan" aria-busy="true">{Array.from({ length: 2 }, (_, index) => <div className="skeleton-order-card" key={index}><div className="skeleton-order-top"><i className="skeleton-block" /><i className="skeleton-block" /></div><div className="skeleton-order-meta"><i className="skeleton-block" /><i className="skeleton-block" /></div><i className="skeleton-block skeleton-total" /><div className="skeleton-history"><i className="skeleton-block" /><i className="skeleton-block" /></div></div>)}</div>; }
 
 function ProductArtwork({ product, large = false }) {
   const category = product.category.toLowerCase();
@@ -49,14 +54,17 @@ function CatalogPage() {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const requestId = useRef(0);
   const [category, setCategory] = useState('Semua');
   const [query, setQuery] = useState('');
   const categories = ['Semua', ...new Set(products.map((item) => item.category))];
   async function loadProducts(silent = false) {
+    const currentRequest = silent ? requestId.current : ++requestId.current;
+    const startedAt = Date.now();
     if (!silent) { setLoading(true); setError(''); }
-    try { setProducts(await apiRequest('/products')); setError(''); }
-    catch (err) { if (!silent) setError(err.message); }
-    finally { if (!silent) setLoading(false); }
+    try { const data = await apiRequest('/products'); if (currentRequest === requestId.current) { setProducts(data); setError(''); } }
+    catch (err) { if (!silent && currentRequest === requestId.current) setError(err.message); }
+    finally { if (!silent) { await waitForMinimumDuration(startedAt); if (currentRequest === requestId.current) setLoading(false); } }
   }
   useEffect(() => {
     loadProducts();
@@ -80,7 +88,7 @@ function CatalogPage() {
         <span className="result-count">{products.length.toString().padStart(2, '0')} produk tersedia</span></div>
       <div className="catalog-controls"><div className="filter-list">{categories.map((item) => <button key={item} className={`filter-chip ${category === item ? 'active' : ''}`} onClick={() => setCategory(item)}>{item}</button>)}</div>
         <label className="search-box"><span>⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Cari produk" /></label></div>
-      {loading ? <Loading /> : error ? <><Notice>{error}</Notice><button className="button button-outline" onClick={loadProducts}>Coba lagi</button></> : visible.length === 0 ? <div className="empty-state">Tidak ada produk yang cocok.</div> :
+      {loading ? <ProductSkeletons /> : error ? <><Notice>{error}</Notice><button className="button button-outline" onClick={() => loadProducts()}>Coba lagi</button></> : visible.length === 0 ? <div className="empty-state">Tidak ada produk yang cocok.</div> :
         <div className="product-grid">{visible.map((product) => <article className="product-card" key={product.id}>
           <Link to={`/products/${product.id}`} className="product-art-link"><ProductArtwork product={product} /></Link>
           <div className="product-meta"><span>{product.category}</span><span className={product.stock > 0 ? 'stock' : 'stock out'}>{product.stock > 0 ? `${product.stock} tersedia` : 'Stok habis'}</span></div>
@@ -233,14 +241,15 @@ function TrackOrdersPage() {
   const [identifier, setIdentifier] = useState(''); const [orders, setOrders] = useState([]);
   const [searched, setSearched] = useState(false); const [loading, setLoading] = useState(false); const [error, setError] = useState('');
   const [lastLookup, setLastLookup] = useState('');
+  const requestId = useRef(0);
   async function searchOrders(event) {
-    event.preventDefault(); setLoading(true); setError(''); setOrders([]); setSearched(true);
+    event.preventDefault(); const currentRequest = ++requestId.current; const startedAt = Date.now(); setLoading(true); setError(''); setOrders([]); setSearched(true);
     setLastLookup(identifier.trim());
     try {
       const matches = await apiRequest('/orders/lookup', { method: 'POST', body: JSON.stringify({ identifier }) });
-      setOrders(matches);
-    } catch (err) { setError(err.message); }
-    finally { setLoading(false); }
+      if (currentRequest === requestId.current) setOrders(matches);
+    } catch (err) { if (currentRequest === requestId.current) setError(err.message); }
+    finally { await waitForMinimumDuration(startedAt); if (currentRequest === requestId.current) setLoading(false); }
   }
   useEffect(() => {
     if (!searched || !lastLookup) return undefined;
@@ -251,7 +260,7 @@ function TrackOrdersPage() {
   return <main className="page-shell track-page"><div className="page-title"><p className="eyebrow">PEMBARUAN PESANAN</p><h1>Cek pesanan<span className="blue-period">.</span></h1><p>Masukkan ID pesanan, email, atau nomor telepon yang dipakai saat checkout.</p></div>
     <form className="track-search-form" onSubmit={searchOrders}><label htmlFor="order-identifier">ID pesanan / email / nomor telepon</label><div className="track-search-controls"><input id="order-identifier" value={identifier} onChange={(event) => setIdentifier(event.target.value)} required placeholder="Contoh: #0007 atau nama@email.com" /><button className="button button-dark" disabled={loading}>{loading ? 'Mencari...' : 'Cari pesanan'} <span>⌕</span></button></div><p>Riwayat hanya ditampilkan untuk data yang cocok dengan pencarian Anda.</p></form>
     <Notice>{error}</Notice>
-    {loading && <Loading />}
+    {loading && <OrderSkeletons />}
     {!loading && searched && !error && orders.length === 0 && <div className="empty-state track-empty">Pesanan tidak ditemukan. Periksa kembali ID, email, atau nomor telepon Anda.</div>}
     {!loading && orders.length > 0 && <section className="tracking-results"><div className="tracking-results-heading"><p className="eyebrow">HASIL PENCARIAN</p><span>{orders.length} pesanan ditemukan</span></div>
       {orders.map((order) => <article className="tracking-card" key={order.id}><div className="tracking-card-top"><div><span className="eyebrow">ID PESANAN</span><strong>#{String(order.id).padStart(4, '0')}</strong></div><span className={`status-pill status-${order.status}`}>{orderStatusLabels[order.status] || order.status}</span></div>

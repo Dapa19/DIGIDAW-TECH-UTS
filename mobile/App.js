@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator, AppState, Image, KeyboardAvoidingView, Platform, Pressable,
   RefreshControl, SafeAreaView, ScrollView, StatusBar, StyleSheet, Text,
@@ -11,6 +11,8 @@ const BLUE = '#2458dc';
 const INK = '#101927';
 const MUTED = '#748094';
 const LINE = '#e6eaf0';
+const MIN_SKELETON_DURATION = 1000;
+const waitForMinimumDuration = (startedAt) => new Promise((resolve) => setTimeout(resolve, Math.max(0, MIN_SKELETON_DURATION - (Date.now() - startedAt))));
 const STATUS = {
   pending: { label: 'Menunggu', background: '#f0f2f5', color: '#5e6878' },
   processing: { label: 'Diproses', background: '#edf3ff', color: BLUE },
@@ -87,6 +89,10 @@ function ProductCard({ product, onPress }) {
   </Pressable>;
 }
 
+function SkeletonBlock({ style }) { return <View style={[styles.skeletonBlock, style]} />; }
+function ProductSkeletons() { return <View style={styles.productGrid} accessibilityLabel="Memuat katalog" accessibilityState={{ busy: true }}>{Array.from({ length: 6 }, (_, index) => <View key={index} style={styles.productCard}><SkeletonBlock style={styles.productVisual} /><View style={styles.productCardMeta}><SkeletonBlock style={styles.skeletonCategory} /><SkeletonBlock style={styles.skeletonStock} /></View><SkeletonBlock style={styles.skeletonProductName} /><View style={styles.productCardBottom}><SkeletonBlock style={styles.skeletonPrice} /><SkeletonBlock style={styles.skeletonArrow} /></View></View>)}</View>; }
+function OrderSkeletons() { return <View style={styles.skeletonOrderList} accessibilityLabel="Memuat pesanan" accessibilityState={{ busy: true }}>{[0, 1].map((key) => <View key={key} style={styles.orderCard}><View style={styles.orderCardTop}><View><SkeletonBlock style={styles.skeletonIdLabel} /><SkeletonBlock style={styles.skeletonOrderId} /></View><SkeletonBlock style={styles.skeletonStatus} /></View><View style={styles.orderMetaRow}><SkeletonBlock style={styles.skeletonDate} /><SkeletonBlock style={styles.skeletonItemCount} /></View><View style={styles.orderTotalRow}><SkeletonBlock style={styles.skeletonTotalLabel} /><SkeletonBlock style={styles.skeletonTotal} /></View><View style={styles.customerHistory}><SkeletonBlock style={styles.skeletonHistoryTitle} /><SkeletonBlock style={styles.skeletonHistoryLine} /><SkeletonBlock style={styles.skeletonHistoryLineShort} /></View></View>)}</View>; }
+
 function EmptyState({ title, body, action, onAction }) {
   return <View style={styles.emptyState}><View style={styles.emptyIcon}><Text style={styles.emptyIconText}>○</Text></View><Text style={styles.emptyTitle}>{title}</Text><Text style={styles.emptyBody}>{body}</Text>{action && <Button onPress={onAction} style={styles.emptyButton}>{action}</Button>}</View>;
 }
@@ -113,7 +119,7 @@ function CatalogScreen({ products, loading, error, onRefresh, onSelect, search, 
   const categories = ['Semua', ...new Set(products.map((item) => item.category))];
   const visibleProducts = products.filter((product) => (category === 'Semua' || product.category === category)
     && product.name.toLowerCase().includes(search.trim().toLowerCase()));
-  if (loading && products.length === 0) return <View style={styles.centerState}><ActivityIndicator color={BLUE} size="large" /><Text style={styles.loadingText}>Memuat katalog...</Text></View>;
+  if (loading && products.length === 0) return <ScrollView contentContainerStyle={styles.screenContent} refreshControl={<RefreshControl refreshing={loading} onRefresh={onRefresh} tintColor={BLUE} />}><View style={styles.heroCard}><SkeletonBlock style={styles.skeletonHeroEyebrow} /><SkeletonBlock style={styles.skeletonHeroTitle} /><SkeletonBlock style={styles.skeletonHeroBody} /><SkeletonBlock style={styles.skeletonHeroBodyShort} /></View><View style={styles.catalogHeading}><View><SkeletonBlock style={styles.skeletonHeadingLabel} /><SkeletonBlock style={styles.skeletonHeadingTitle} /></View><SkeletonBlock style={styles.skeletonCount} /></View><SkeletonBlock style={styles.skeletonSearch} /><View style={styles.categoryRow}><SkeletonBlock style={styles.skeletonPill} /><SkeletonBlock style={styles.skeletonPill} /><SkeletonBlock style={styles.skeletonPill} /></View><ProductSkeletons /></ScrollView>;
   return <ScrollView contentContainerStyle={styles.screenContent} refreshControl={<RefreshControl refreshing={loading} onRefresh={onRefresh} tintColor={BLUE} />} keyboardShouldPersistTaps="handled">
     <View style={styles.heroCard}>
       <Text style={styles.eyebrow}><Text style={styles.blueDot}>●</Text> KOMPONEN PC, DIKURASI</Text>
@@ -131,7 +137,7 @@ function CatalogScreen({ products, loading, error, onRefresh, onSelect, search, 
 }
 
 function ProductDetailScreen({ product, loading, error, onBack, onAdd }) {
-  if (loading) return <View style={styles.centerState}><ActivityIndicator color={BLUE} size="large" /><Text style={styles.loadingText}>Memuat detail produk...</Text></View>;
+  if (loading) return <ScrollView contentContainerStyle={styles.screenContent}><SkeletonBlock style={styles.skeletonBack} /><SkeletonBlock style={styles.skeletonDetailVisual} /><SkeletonBlock style={styles.skeletonHeadingLabel} /><SkeletonBlock style={styles.skeletonDetailTitle} /><SkeletonBlock style={styles.skeletonDetailPrice} /><SkeletonBlock style={styles.skeletonDetailBody} /><SkeletonBlock style={styles.skeletonDetailBodyShort} /><SkeletonBlock style={styles.skeletonDetailButton} /></ScrollView>;
   if (error || !product) return <View style={styles.screenContent}><Notice message={error || 'Produk tidak ditemukan.'} /><Button secondary onPress={onBack}>Kembali ke katalog</Button></View>;
   return <ScrollView contentContainerStyle={styles.screenContent}>
     <Pressable onPress={onBack} style={styles.backButton}><Text style={styles.backText}>←  Kembali ke katalog</Text></Pressable>
@@ -206,7 +212,7 @@ function TrackScreen({ identifier, setIdentifier, onSearch, orders, searched, lo
     <View style={styles.pageHeading}><Text style={styles.eyebrow}>PEMBARUAN PESANAN</Text><Text style={styles.sectionTitle}>Cek pesanan<Text style={styles.bluePeriod}>.</Text></Text><Text style={styles.pageDescription}>Cari menggunakan ID pesanan, email, atau nomor telepon saat checkout.</Text></View>
     <View style={styles.lookupCard}><Text style={styles.fieldLabel}>ID pesanan / email / nomor telepon</Text><TextInput value={identifier} onChangeText={setIdentifier} placeholder="Contoh: #0007 atau email" placeholderTextColor="#98a2b2" style={styles.textInput} autoCapitalize="none" returnKeyType="search" onSubmitEditing={onSearch} /><Button onPress={onSearch} disabled={loading || !identifier.trim()} style={styles.fullButton}>{loading ? 'Mencari...' : 'Cari pesanan  ⌕'}</Button><Text style={styles.lookupHint}>Hanya transaksi yang sesuai dengan pencarianmu yang ditampilkan.</Text></View>
     <Notice message={error} />
-    {loading && !orders.length && <View style={styles.inlineLoading}><ActivityIndicator color={BLUE} /><Text style={styles.loadingText}>Mencari pesanan...</Text></View>}
+    {loading && !orders.length && <OrderSkeletons />}
     {searched && !loading && !error && orders.length === 0 && <EmptyState title="Pesanan tidak ditemukan" body="Periksa kembali ID, email, atau nomor telepon yang kamu masukkan." />}
     {orders.length > 0 && <View style={styles.resultsSection}><View style={styles.resultHeading}><Text style={styles.eyebrow}>HASIL PENCARIAN</Text><Pressable onPress={onRefresh}><Text style={styles.refreshText}>Perbarui ↻</Text></Pressable></View>{orders.map((order) => {
       const status = STATUS[order.status] || { label: order.status, background: '#f0f2f5', color: MUTED };
@@ -237,13 +243,19 @@ export default function App() {
   const [searched, setSearched] = useState(false);
   const [loadingOrders, setLoadingOrders] = useState(false);
   const [orderError, setOrderError] = useState('');
+  const productRequestId = useRef(0);
+  const orderRequestId = useRef(0);
+  const detailRequestId = useRef(0);
   const cartCount = Object.values(cart).reduce((sum, quantity) => sum + Number(quantity || 0), 0);
 
   const loadProducts = useCallback(async (showLoading = false) => {
+    const requestId = showLoading ? ++productRequestId.current : productRequestId.current;
+    const startedAt = Date.now();
     if (showLoading) setLoadingProducts(true);
     setProductError('');
     try {
       const data = await apiRequest('/products');
+      if (showLoading && requestId !== productRequestId.current) return data;
       setProducts(data);
       setCart((current) => {
         const refreshedCart = {};
@@ -255,10 +267,11 @@ export default function App() {
       });
       return data;
     } catch (error) {
-      setProductError(error.message);
+      if (!showLoading || requestId === productRequestId.current) setProductError(error.message);
       throw error;
     } finally {
-      setLoadingProducts(false);
+      if (showLoading) await waitForMinimumDuration(startedAt);
+      if (requestId === productRequestId.current) setLoadingProducts(false);
     }
   }, []);
 
@@ -289,6 +302,8 @@ export default function App() {
 
   const refreshOrders = useCallback(async (value, quiet = false) => {
     if (!value?.trim()) return;
+    const requestId = quiet ? orderRequestId.current : ++orderRequestId.current;
+    const startedAt = Date.now();
     if (!quiet) setLoadingOrders(true);
     setOrderError('');
     try {
@@ -300,11 +315,14 @@ export default function App() {
     } catch (error) {
       if (!quiet) setOrderError(error.message);
     } finally {
-      if (!quiet) setLoadingOrders(false);
+      if (!quiet) await waitForMinimumDuration(startedAt);
+      if (requestId === orderRequestId.current && !quiet) setLoadingOrders(false);
     }
   }, []);
 
   const openProduct = async (product) => {
+    const requestId = ++detailRequestId.current;
+    const startedAt = Date.now();
     setSelectedProduct(product);
     setPage('detail');
     setDetailLoading(true);
@@ -315,7 +333,8 @@ export default function App() {
     } catch (error) {
       setDetailError(error.message);
     } finally {
-      setDetailLoading(false);
+      await waitForMinimumDuration(startedAt);
+      if (requestId === detailRequestId.current) setDetailLoading(false);
     }
   };
 
@@ -427,5 +446,6 @@ const styles = StyleSheet.create({
   successScreen: { flex: 1, justifyContent: 'center', padding: 24 }, successIcon: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: '#eaf6f0', marginBottom: 22 }, successIconText: { color: '#26724f', fontSize: 29, fontWeight: '600' }, successTitle: { color: INK, fontSize: 28, fontWeight: '800', letterSpacing: -0.8 }, successDescription: { color: MUTED, fontSize: 12, lineHeight: 19, marginTop: 10 }, orderCodeCard: { borderWidth: 1, borderColor: LINE, backgroundColor: '#f8faff', padding: 17, marginTop: 21, alignItems: 'center' }, orderCodeLabel: { color: MUTED, fontSize: 8, letterSpacing: 0.9, fontWeight: '700', textAlign: 'center' }, orderCode: { color: INK, fontSize: 31, fontWeight: '800', letterSpacing: 1.5, marginTop: 8 }, successTotal: { color: MUTED, fontSize: 11, marginTop: 15 }, successTotalValue: { color: INK, fontWeight: '800' },
   lookupCard: { borderWidth: 1, borderColor: LINE, padding: 15, marginBottom: 18 }, lookupHint: { color: MUTED, fontSize: 9, marginTop: 10, lineHeight: 14 }, inlineLoading: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 18 }, resultsSection: { marginTop: 6 }, resultHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }, refreshText: { color: BLUE, fontSize: 10, fontWeight: '700' }, orderCard: { borderWidth: 1, borderColor: LINE, padding: 15, marginBottom: 10 }, orderCardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, orderMetaLabel: { color: MUTED, fontSize: 8, letterSpacing: 0.8 }, orderCardId: { color: INK, fontSize: 18, fontWeight: '800', marginTop: 3 }, statusPill: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14 }, statusText: { fontSize: 9, fontWeight: '700' }, orderMetaRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 13, marginTop: 11, borderTopWidth: 1, borderBottomWidth: 1, borderColor: LINE }, orderMetaValue: { color: MUTED, fontSize: 9 }, orderTotalRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 12 }, orderTotalValue: { color: INK, fontSize: 13, fontWeight: '800' }, autoRefreshNote: { color: MUTED, fontSize: 9, textAlign: 'center', marginTop: 4 },
   tabBar: { height: 61, borderTopWidth: 1, borderTopColor: LINE, flexDirection: 'row', backgroundColor: '#fff', justifyContent: 'space-around', alignItems: 'center' }, tabItem: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3 }, tabIcon: { color: '#8994a4', fontSize: 20, lineHeight: 23 }, tabIconActive: { color: BLUE }, cartNavIcon: { width: 24, height: 23, position: 'relative' }, cartHandle: { position: 'absolute', width: 7, height: 2, left: 1, top: 3, transform: [{ rotate: '45deg' }] }, cartStem: { position: 'absolute', width: 2, height: 14, left: 7, top: 4, transform: [{ rotate: '-13deg' }] }, cartBasket: { position: 'absolute', left: 9, top: 7, width: 13, height: 9, borderLeftWidth: 2, borderRightWidth: 2, borderBottomWidth: 2, transform: [{ skewX: '-10deg' }] }, cartWheel: { position: 'absolute', width: 4, height: 4, borderRadius: 2, bottom: 0 }, cartWheelLeft: { left: 11 }, cartWheelRight: { right: 1 }, receiptNavIcon: { width: 16, height: 20, borderWidth: 1.7, borderRadius: 2, alignItems: 'center', justifyContent: 'center', gap: 3 }, receiptLine: { width: 8, height: 1.5, borderRadius: 1 }, receiptLineShort: { width: 6 }, tabLabel: { color: '#8994a4', fontSize: 9, fontWeight: '600' }, tabLabelActive: { color: BLUE, fontWeight: '800' }, tabBadge: { position: 'absolute', right: -8, top: -3, width: 14, height: 14, borderRadius: 7, backgroundColor: BLUE, alignItems: 'center', justifyContent: 'center' }, tabBadgeText: { color: '#fff', fontSize: 8, fontWeight: '800' },
-  customerHistory: { marginTop: 15, paddingTop: 13, borderTopWidth: 1, borderTopColor: LINE }, customerHistoryTitle: { color: INK, fontSize: 10, fontWeight: '800', marginBottom: 12 }, statusHistory: { gap: 0 }, historyRow: { minHeight: 45, flexDirection: 'row', gap: 10 }, historyRail: { width: 11, alignItems: 'center' }, historyConnector: { position: 'absolute', top: 9, bottom: -2, width: 1, backgroundColor: LINE }, historyMarker: { width: 9, height: 9, borderWidth: 2, borderColor: '#fff', borderRadius: 5, backgroundColor: BLUE, marginTop: 2 }, historyCopy: { flex: 1, gap: 3, paddingBottom: 10 }, historyTitle: { color: INK, fontSize: 10, fontWeight: '700' }, historyStatus: { color: MUTED, fontSize: 9 }, historyDate: { color: MUTED, fontSize: 8 }, historyEmpty: { color: MUTED, fontSize: 9 }
+  customerHistory: { marginTop: 15, paddingTop: 13, borderTopWidth: 1, borderTopColor: LINE }, customerHistoryTitle: { color: INK, fontSize: 10, fontWeight: '800', marginBottom: 12 }, statusHistory: { gap: 0 }, historyRow: { minHeight: 45, flexDirection: 'row', gap: 10 }, historyRail: { width: 11, alignItems: 'center' }, historyConnector: { position: 'absolute', top: 9, bottom: -2, width: 1, backgroundColor: LINE }, historyMarker: { width: 9, height: 9, borderWidth: 2, borderColor: '#fff', borderRadius: 5, backgroundColor: BLUE, marginTop: 2 }, historyCopy: { flex: 1, gap: 3, paddingBottom: 10 }, historyTitle: { color: INK, fontSize: 10, fontWeight: '700' }, historyStatus: { color: MUTED, fontSize: 9 }, historyDate: { color: MUTED, fontSize: 8 }, historyEmpty: { color: MUTED, fontSize: 9 },
+  skeletonBlock: { backgroundColor: '#e8eef8', borderRadius: 3, opacity: 0.9 }, skeletonHeroEyebrow: { width: 146, height: 9, marginBottom: 12 }, skeletonHeroTitle: { width: '88%', height: 29, marginBottom: 9 }, skeletonHeroBody: { width: '94%', height: 8, marginTop: 5 }, skeletonHeroBodyShort: { width: '70%', height: 8, marginTop: 6 }, skeletonHeadingLabel: { width: 89, height: 8, marginBottom: 8 }, skeletonHeadingTitle: { width: 152, height: 24 }, skeletonCount: { width: 54, height: 9, marginBottom: 5 }, skeletonSearch: { height: 46, marginBottom: 3 }, skeletonPill: { width: 66, height: 32, borderRadius: 18 }, skeletonCategory: { width: '38%', height: 8 }, skeletonStock: { width: '35%', height: 7 }, skeletonProductName: { height: 10, width: '85%', marginTop: 11 }, skeletonPrice: { width: '58%', height: 10 }, skeletonArrow: { width: 18, height: 18 }, skeletonOrderList: { marginTop: 15 }, skeletonIdLabel: { width: 46, height: 7, marginBottom: 5 }, skeletonOrderId: { width: 73, height: 17 }, skeletonStatus: { width: 75, height: 24, borderRadius: 14 }, skeletonDate: { width: 118, height: 8 }, skeletonItemCount: { width: 42, height: 8 }, skeletonTotalLabel: { width: 62, height: 8 }, skeletonTotal: { width: 86, height: 12 }, skeletonHistoryTitle: { width: 82, height: 9, marginBottom: 10 }, skeletonHistoryLine: { width: '76%', height: 8, marginBottom: 7 }, skeletonHistoryLineShort: { width: '49%', height: 7 }, skeletonBack: { width: 122, height: 10, marginBottom: 17 }, skeletonDetailVisual: { height: 250, width: '100%', marginBottom: 20 }, skeletonDetailTitle: { width: '83%', height: 23, marginBottom: 13 }, skeletonDetailPrice: { width: 108, height: 17, marginBottom: 17 }, skeletonDetailBody: { width: '96%', height: 9, marginBottom: 7 }, skeletonDetailBodyShort: { width: '69%', height: 9, marginBottom: 22 }, skeletonDetailButton: { width: '100%', height: 48 }
 });

@@ -623,3 +623,32 @@
 .status-history-empty{margin:0}
 :root[data-theme="dark"] .status-history li:not(:last-child)::before{background:#303a49}
 :root[data-theme="dark"] .history-marker{border-color:#1a2433}
+
+/* Customer loading placeholders keep the same grid and card geometry. */
+.skeleton-grid,.skeleton-orders{animation:skeleton-enter .22s ease-out both}
+.skeleton-card{padding-bottom:1px}
+.skeleton-block{display:block;background:linear-gradient(100deg,#e9edf3 20%,#dceaff 42%,#e9edf3 64%);background-size:220% 100%;animation:skeleton-shimmer 1.35s ease-in-out infinite;border-radius:3px}
+.skeleton-art{aspect-ratio:1.17/1;width:100%}
+.skeleton-meta{display:flex;justify-content:space-between;gap:12px;margin-top:14px}
+.skeleton-meta .skeleton-block{height:9px;width:25%}
+.skeleton-meta .skeleton-block:last-child{width:31%}
+.skeleton-name{height:13px;width:76%;margin:10px 0 12px}
+.skeleton-bottom{height:30px;display:flex;align-items:center;justify-content:space-between}
+.skeleton-bottom .skeleton-block:first-child{width:42%;height:13px}
+.skeleton-bottom .skeleton-arrow{width:30px;height:30px;border:1px solid var(--line);background-color:#f2f5fa}
+.skeleton-orders{display:grid;gap:16px}
+.skeleton-order-card{border:1px solid var(--line);padding:20px;background:var(--surface,#fff)}
+.skeleton-order-top,.skeleton-order-meta,.skeleton-history{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.skeleton-order-top .skeleton-block:first-child{height:34px;width:100px}
+.skeleton-order-top .skeleton-block:last-child{height:25px;width:90px}
+.skeleton-order-meta{padding:16px 0;margin-top:15px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.skeleton-order-meta .skeleton-block{height:10px;width:35%}
+.skeleton-order-meta .skeleton-block:last-child{width:18%}
+.skeleton-total{height:15px;width:55%;margin:17px 0}
+.skeleton-history{justify-content:flex-start;flex-wrap:wrap;padding-top:15px;border-top:1px solid var(--line)}
+.skeleton-history .skeleton-block:first-child{width:38%;height:11px}
+.skeleton-history .skeleton-block:last-child{width:70%;height:9px}
+@keyframes skeleton-shimmer{to{background-position:-220% 0}}
+@keyframes skeleton-enter{from{opacity:0}to{opacity:1}}
+html{scroll-padding-top:90px}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.skeleton-grid,.skeleton-orders,.skeleton-block{animation:none}}
