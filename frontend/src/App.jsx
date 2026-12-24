@@ -7,7 +7,7 @@ function Header({ theme, setTheme }) {
     <div className="header-inner">
       <Link to="/" className="brand"><span className="brand-mark">D</span><span>digidaw<span className="brand-light">tech</span></span></Link>
       <nav className="main-nav" aria-label="Navigasi utama">
-        <NavLink to="/" end>Katalog</NavLink><NavLink to="/checkout">Checkout</NavLink><NavLink to="/track">Cek pesanan</NavLink>
+        <NavLink to="/" end>Katalog</NavLink><NavLink to="/about">Tentang</NavLink><NavLink to="/checkout">Checkout</NavLink><NavLink to="/track">Cek pesanan</NavLink>
       </nav>
       <button className={`theme-toggle ${theme === 'dark' ? 'is-dark' : ''}`} type="button" role="switch" aria-checked={theme === 'dark'} onClick={() => setTheme((current) => current === 'light' ? 'dark' : 'light')} aria-label={`Mode ${theme === 'dark' ? 'gelap' : 'terang'}`} title={`Mode ${theme === 'dark' ? 'gelap' : 'terang'}`}><span className="theme-toggle-icon" aria-hidden="true">☀</span><span className="theme-toggle-track" aria-hidden="true"><span className="theme-toggle-thumb" /></span><span className="theme-toggle-icon" aria-hidden="true">☾</span></button>
       <Link className="header-cta" to="/checkout">Mulai belanja <span aria-hidden="true">↗</span></Link>
@@ -90,6 +90,39 @@ function CatalogPage() {
     </section>
     <section className="trust-strip"><span>01 / KURASI KOMPONEN</span><span>02 / HARGA TRANSPARAN</span><span>03 / CHECKOUT MUDAH</span></section>
   </>;
+}
+
+function AboutPage() {
+  const components = [
+    { number: '01', name: 'Processor', detail: 'Fondasi performa untuk setiap rakitan.' },
+    { number: '02', name: 'Motherboard', detail: 'Penghubung seluruh komponen dalam sistem.' },
+    { number: '03', name: 'RAM', detail: 'Memori untuk multitasking yang lebih lancar.' },
+    { number: '04', name: 'VGA', detail: 'Daya grafis untuk kerja dan hiburan.' },
+    { number: '05', name: 'SSD', detail: 'Penyimpanan cepat untuk sistem dan file.' },
+    { number: '06', name: 'Power Supply', detail: 'Pasokan daya yang menopang rakitan.' },
+  ];
+
+  return <main className="page-shell about-page">
+    <section className="about-hero">
+      <div className="about-copy">
+        <p className="eyebrow"><span className="blue-dot" /> TENTANG DIGIDAW TECH</p>
+        <h1>Komponen tepat.<br /><span>Build lebih yakin.</span></h1>
+        <p className="about-lead">Digidaw Tech adalah toko komponen PC yang membantu Anda menemukan bagian penting untuk membangun atau meningkatkan komputer.</p>
+        <p className="about-description">Kami berfokus menyediakan komponen pilihan dengan informasi yang jelas, supaya Anda bisa menyusun rakitan sesuai kebutuhan dan melangkah ke build berikutnya dengan lebih percaya diri.</p>
+        <Link className="button button-dark" to="/">Jelajahi katalog <span aria-hidden="true">↗</span></Link>
+      </div>
+      <div className="about-visual" aria-hidden="true">
+        <img className="about-hero-image" src="/images/Gambar_About.jpg" alt="" />
+        <div className="about-visual-label">DIGIDAW / COMPONENTS</div>
+        <span className="about-visual-index">01 — 06</span>
+      </div>
+    </section>
+    <section className="about-components" aria-labelledby="about-components-title">
+      <div className="about-section-heading"><div><p className="eyebrow">FOKUS KAMI</p><h2 id="about-components-title">Komponen untuk setiap build<span className="blue-period">.</span></h2></div><p>Dari inti sistem hingga daya, temukan kebutuhan rakitan PC Anda dalam satu tempat.</p></div>
+      <div className="component-grid">{components.map((component) => <article className="component-card" key={component.name}><span>{component.number}</span><h3>{component.name}</h3><p>{component.detail}</p><span className="component-arrow" aria-hidden="true">↗</span></article>)}</div>
+    </section>
+    <section className="about-note"><span className="about-note-mark">D</span><p><strong>Digidaw Tech</strong><br />Komponen pilihan. Build your next chapter.</p><Link to="/" className="text-link">Lihat katalog <span aria-hidden="true">↗</span></Link></section>
+  </main>;
 }
 
 function ProductPage() {
@@ -465,7 +498,7 @@ function AdminPage() {
 function Footer() {
   return <footer className="site-footer">
     <div className="footer-brand-group"><Link to="/" className="brand"><span className="brand-mark">D</span><span>digidaw<span className="brand-light">tech</span></span></Link><p>Komponen pilihan. Build your next chapter.</p></div>
-    <nav className="footer-page-links" aria-label="Halaman website"><span className="footer-links-title">HALAMAN</span><Link to="/">Katalog</Link><Link to="/checkout">Checkout</Link><Link to="/track">Cek pesanan</Link></nav>
+    <nav className="footer-page-links" aria-label="Halaman website"><span className="footer-links-title">HALAMAN</span><Link to="/">Katalog</Link><Link to="/about">Tentang</Link><Link to="/checkout">Checkout</Link><Link to="/track">Cek pesanan</Link></nav>
     <span className="footer-copyright">© 2026 DIGIDAW TECH</span>
   </footer>;
 }
@@ -484,6 +517,7 @@ export default function App() {
     <Route path="/admin/*" element={<AdminPage />} />
     <Route element={<PublicLayout />}>
       <Route path="/" element={<CatalogPage />} />
+      <Route path="/about" element={<AboutPage />} />
       <Route path="/products/:id" element={<ProductPage />} />
       <Route path="/checkout" element={<CheckoutPage />} />
       <Route path="/track" element={<TrackOrdersPage />} />
