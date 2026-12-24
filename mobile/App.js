@@ -1,10 +1,10 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator, AppState, Image, KeyboardAvoidingView, Platform, Pressable,
-  RefreshControl, SafeAreaView, ScrollView, StatusBar, StyleSheet, Text,
+  Modal, RefreshControl, ScrollView, StatusBar, StyleSheet, Text,
   TextInput, View
 } from 'react-native';
-import { HomeIcon, ReceiptPercentIcon, ShoppingCartIcon } from 'react-native-heroicons/solid';
+import { ArrowsUpDownIcon, HomeIcon, ReceiptPercentIcon, ShoppingCartIcon } from 'react-native-heroicons/solid';
 import { apiRequest, resolveImageUrl, rupiah } from './src/api';
 
 const BLUE = '#2458dc';
@@ -35,7 +35,7 @@ function Header({ onCart, cartCount, onHome }) {
   return <View style={styles.header}>
     <Pressable onPress={onHome} accessibilityRole="button" accessibilityLabel="Ke katalog"><Brand /></Pressable>
     <Pressable onPress={onCart} style={styles.headerCart} accessibilityRole="button" accessibilityLabel={`Keranjang, ${cartCount} produk`}>
-      <ShoppingCartIcon size={19} color={INK} /><Text style={styles.headerCartText}>Keranjang</Text>
+      <ShoppingCartIcon size={21} color={INK} />
       {cartCount > 0 && <View style={styles.cartBadge}><Text style={styles.cartBadgeText}>{cartCount}</Text></View>}
     </Pressable>
   </View>;
@@ -115,10 +115,24 @@ function TabBar({ active, onNavigate, cartCount }) {
   </Pressable>)}</View>;
 }
 
-function CatalogScreen({ products, loading, error, onRefresh, onSelect, search, setSearch, category, setCategory }) {
+const SORT_OPTIONS = [
+  { key: 'default', label: 'Default (Terbaru)' },
+  { key: 'price-asc', label: 'Harga: Termurah' },
+  { key: 'price-desc', label: 'Harga: Termahal' },
+  { key: 'stock-desc', label: 'Stok: Terbanyak' }
+];
+
+function CatalogScreen({ products, loading, error, onRefresh, onSelect, search, setSearch, category, setCategory, sort, setSort }) {
+  const [sortModalVisible, setSortModalVisible] = useState(false);
   const categories = ['Semua', ...new Set(products.map((item) => item.category))];
-  const visibleProducts = products.filter((product) => (category === 'Semua' || product.category === category)
-    && product.name.toLowerCase().includes(search.trim().toLowerCase()));
+  const visibleProducts = useMemo(() => {
+    const filtered = products.filter((product) => (category === 'Semua' || product.category === category)
+      && product.name.toLowerCase().includes(search.trim().toLowerCase()));
+    if (sort === 'price-asc') return filtered.sort((a, b) => Number(a.price) - Number(b.price));
+    if (sort === 'price-desc') return filtered.sort((a, b) => Number(b.price) - Number(a.price));
+    if (sort === 'stock-desc') return filtered.sort((a, b) => Number(b.stock) - Number(a.stock));
+    return filtered;
+  }, [products, category, search, sort]);
   if (loading && products.length === 0) return <ScrollView contentContainerStyle={styles.screenContent} refreshControl={<RefreshControl refreshing={loading} onRefresh={onRefresh} tintColor={BLUE} />}><View style={styles.heroCard}><SkeletonBlock style={styles.skeletonHeroEyebrow} /><SkeletonBlock style={styles.skeletonHeroTitle} /><SkeletonBlock style={styles.skeletonHeroBody} /><SkeletonBlock style={styles.skeletonHeroBodyShort} /></View><View style={styles.catalogHeading}><View><SkeletonBlock style={styles.skeletonHeadingLabel} /><SkeletonBlock style={styles.skeletonHeadingTitle} /></View><SkeletonBlock style={styles.skeletonCount} /></View><SkeletonBlock style={styles.skeletonSearch} /><View style={styles.categoryRow}><SkeletonBlock style={styles.skeletonPill} /><SkeletonBlock style={styles.skeletonPill} /><SkeletonBlock style={styles.skeletonPill} /></View><ProductSkeletons /></ScrollView>;
   return <ScrollView contentContainerStyle={styles.screenContent} refreshControl={<RefreshControl refreshing={loading} onRefresh={onRefresh} tintColor={BLUE} />} keyboardShouldPersistTaps="handled">
     <View style={styles.heroCard}>
@@ -127,7 +141,18 @@ function CatalogScreen({ products, loading, error, onRefresh, onSelect, search, 
       <Text style={styles.heroDescription}>Komponen pilihan untuk rakitan yang terasa pas. Harga transparan, belanja tanpa ribet.</Text>
       <View style={styles.heroFooter}><Text style={styles.heroFootLabel}>DIGIDAW TECH / 01</Text><Text style={styles.heroArrow}>↘</Text></View>
     </View>
-    <View style={styles.catalogHeading}><View><Text style={styles.eyebrow}>PILIH KOMPONENMU</Text><Text style={styles.sectionTitle}>Katalog<Text style={styles.bluePeriod}>.</Text></Text></View><Text style={styles.countLabel}>{products.length} produk</Text></View>
+    <View style={styles.catalogHeading}><View><Text style={styles.eyebrow}>PILIH KOMPONENMU</Text><Text style={styles.sectionTitle}>Katalog<Text style={styles.bluePeriod}>.</Text></Text></View><View style={styles.catalogActions}><Text style={styles.countLabel}>{visibleProducts.length} produk</Text><Pressable onPress={() => setSortModalVisible(true)} style={[styles.sortButton, sort !== 'default' && styles.sortButtonActive]} accessibilityRole="button" accessibilityLabel="Urutkan katalog"><ArrowsUpDownIcon size={14} color={sort !== 'default' ? '#fff' : INK} /><Text style={[styles.sortButtonText, sort !== 'default' && styles.sortButtonTextActive]}>Urutkan{sort !== 'default' ? ' •' : ''}</Text></Pressable></View></View>
+    <Modal visible={sortModalVisible} transparent animationType="fade" onRequestClose={() => setSortModalVisible(false)}>
+      <Pressable style={styles.sortOverlay} onPress={() => setSortModalVisible(false)}>
+        <View style={styles.sortModal}>
+          <Text style={styles.sortModalTitle}>Urutkan produk</Text>
+          {SORT_OPTIONS.map((option) => <Pressable key={option.key} onPress={() => { setSort(option.key); setSortModalVisible(false); }} style={styles.sortOption} accessibilityRole="button">
+            <Text style={[styles.sortOptionText, sort === option.key && styles.sortOptionTextActive]}>{option.label}</Text>
+            {sort === option.key && <Text style={styles.sortSelected}>✓</Text>}
+          </Pressable>)}
+        </View>
+      </Pressable>
+    </Modal>
     <View style={styles.searchBox}><Text style={styles.searchIcon}>⌕</Text><TextInput value={search} onChangeText={setSearch} placeholder="Cari komponen" placeholderTextColor="#98a2b2" style={styles.searchInput} returnKeyType="search" /></View>
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoryRow}>{categories.map((item) => <Pressable key={item} onPress={() => setCategory(item)} style={[styles.categoryPill, category === item && styles.categoryPillActive]}><Text style={[styles.categoryPillText, category === item && styles.categoryPillTextActive]}>{item}</Text></Pressable>)}</ScrollView>
     <Notice message={error} />
@@ -233,6 +258,7 @@ export default function App() {
   const [cart, setCart] = useState({});
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('Semua');
+  const [sort, setSort] = useState('default');
   const [customer, setCustomer] = useState({ name: '', email: '', phone: '', address: '' });
   const [submitting, setSubmitting] = useState(false);
   const [checkoutError, setCheckoutError] = useState('');
@@ -407,12 +433,12 @@ export default function App() {
   const setTrackingIdentifier = (value) => setIdentifier(value);
   const currentTab = page === 'track' ? 'track' : page === 'cart' || page === 'checkout' ? 'checkout' : 'catalog';
 
-  return <SafeAreaView style={styles.safeArea}>
-    <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
+  return <View style={[styles.safeArea, { paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 0) : 0 }]}>
+    <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
     <View style={styles.appShell}>
       <Header onHome={() => navigate('catalog')} onCart={() => navigate('checkout')} cartCount={cartCount} />
       <View style={styles.content}>
-        {page === 'catalog' && <CatalogScreen products={products} loading={loadingProducts} error={productError} onRefresh={() => loadProducts(true).catch(() => {})} onSelect={openProduct} search={search} setSearch={setSearch} category={category} setCategory={setCategory} />}
+        {page === 'catalog' && <CatalogScreen products={products} loading={loadingProducts} error={productError} onRefresh={() => loadProducts(true).catch(() => {})} onSelect={openProduct} search={search} setSearch={setSearch} category={category} setCategory={setCategory} sort={sort} setSort={setSort} />}
         {page === 'detail' && <ProductDetailScreen product={selectedProduct} loading={detailLoading} error={detailError} onBack={() => { setPage('catalog'); loadProducts().catch(() => {}); }} onAdd={addToCart} />}
         {page === 'cart' && <CartScreen products={products} cart={cart} setQuantity={setQuantity} onBrowse={() => navigate('catalog')} onCheckout={() => { setCheckoutError(''); setPage('checkout'); }} />}
         {page === 'checkout' && <CheckoutScreen products={products} cart={cart} customer={customer} setCustomer={setCustomer} submitting={submitting} error={checkoutError} onBack={() => setPage('cart')} onSubmit={submitOrder} />}
@@ -421,18 +447,19 @@ export default function App() {
       </View>
       <TabBar active={currentTab} onNavigate={navigate} cartCount={cartCount} />
     </View>
-  </SafeAreaView>;
+  </View>;
 }
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: '#fff' }, appShell: { flex: 1, backgroundColor: '#fff' }, flex: { flex: 1 },
   header: { height: 58, borderBottomWidth: 1, borderBottomColor: LINE, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#fff' },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 9 }, brandMark: { width: 29, height: 29, backgroundColor: BLUE, alignItems: 'center', justifyContent: 'center' }, brandMarkText: { color: '#fff', fontWeight: '800', fontSize: 15 }, brandName: { fontSize: 17, fontWeight: '800', color: INK, letterSpacing: -0.7 }, brandLight: { color: MUTED, fontWeight: '500' },
-  headerCart: { height: 38, paddingHorizontal: 12, borderWidth: 1, borderColor: LINE, flexDirection: 'row', alignItems: 'center', gap: 7 }, headerCartIcon: { fontSize: 19, color: INK }, headerCartText: { fontSize: 12, fontWeight: '700', color: INK }, cartBadge: { minWidth: 18, height: 18, borderRadius: 9, backgroundColor: BLUE, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }, cartBadgeText: { color: '#fff', fontSize: 10, fontWeight: '800' },
+  headerCart: { width: 40, height: 38, borderWidth: 1, borderColor: LINE, alignItems: 'center', justifyContent: 'center', position: 'relative' }, cartBadge: { minWidth: 18, height: 18, borderRadius: 9, backgroundColor: BLUE, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, position: 'absolute', top: -6, right: -6 }, cartBadgeText: { color: '#fff', fontSize: 10, fontWeight: '800' },
   content: { flex: 1 }, screenContent: { paddingHorizontal: 18, paddingTop: 18, paddingBottom: 30 }, centerState: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 }, loadingText: { color: MUTED, fontSize: 13, marginTop: 4 },
   heroCard: { padding: 21, backgroundColor: '#f3f6fb', borderWidth: 1, borderColor: '#e8edf5', minHeight: 198, justifyContent: 'center' }, eyebrow: { fontSize: 9, color: '#778397', letterSpacing: 1.1, fontWeight: '700', marginBottom: 10 }, blueDot: { color: BLUE, fontSize: 9 }, heroTitle: { color: INK, fontSize: 31, lineHeight: 36, fontWeight: '800', letterSpacing: -1.4, maxWidth: 300 }, heroBlue: { color: BLUE }, heroDescription: { marginTop: 10, color: '#6d7889', fontSize: 12, lineHeight: 18, maxWidth: 305 }, heroFooter: { marginTop: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, heroFootLabel: { fontSize: 8, color: '#8a95a5', letterSpacing: 1 }, heroArrow: { fontSize: 18, color: BLUE },
   catalogHeading: { marginTop: 27, marginBottom: 14, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
-  sectionTitle: { fontSize: 27, color: INK, letterSpacing: -1, fontWeight: '800' }, bluePeriod: { color: BLUE }, countLabel: { color: MUTED, fontSize: 11, paddingBottom: 4 },
+  catalogActions: { alignItems: 'flex-end', gap: 7 }, sectionTitle: { fontSize: 27, color: INK, letterSpacing: -1, fontWeight: '800' }, bluePeriod: { color: BLUE }, countLabel: { color: MUTED, fontSize: 11 },
+  sortButton: { minHeight: 30, paddingHorizontal: 9, borderWidth: 1, borderColor: LINE, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#fff' }, sortButtonActive: { backgroundColor: INK, borderColor: INK }, sortButtonText: { color: INK, fontSize: 10, fontWeight: '700' }, sortButtonTextActive: { color: '#fff' }, sortOverlay: { flex: 1, justifyContent: 'center', paddingHorizontal: 28, backgroundColor: 'rgba(16,25,39,0.38)' }, sortModal: { backgroundColor: '#fff', paddingHorizontal: 17, paddingTop: 17, paddingBottom: 7, borderRadius: 8 }, sortModalTitle: { color: INK, fontSize: 15, fontWeight: '800', marginBottom: 8 }, sortOption: { minHeight: 46, borderTopWidth: 1, borderTopColor: LINE, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, sortOptionText: { color: '#5e6878', fontSize: 12, fontWeight: '600' }, sortOptionTextActive: { color: BLUE, fontWeight: '800' }, sortSelected: { color: BLUE, fontSize: 16, fontWeight: '800' },
   searchBox: { height: 46, borderWidth: 1, borderColor: LINE, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, gap: 8 }, searchIcon: { color: MUTED, fontSize: 20 }, searchInput: { flex: 1, color: INK, fontSize: 13, paddingVertical: 0 },
   categoryRow: { gap: 8, paddingVertical: 13 }, categoryPill: { paddingHorizontal: 13, height: 32, borderWidth: 1, borderColor: LINE, borderRadius: 18, justifyContent: 'center', backgroundColor: '#fff' }, categoryPillActive: { backgroundColor: INK, borderColor: INK }, categoryPillText: { color: '#606d80', fontSize: 11, fontWeight: '600' }, categoryPillTextActive: { color: '#fff' },
   productGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 13 }, productCard: { width: '48.2%', padding: 9, borderWidth: 1, borderColor: LINE, backgroundColor: '#fff' }, cardPressed: { opacity: 0.84 }, productVisual: { height: 134, backgroundColor: '#f2f5fa', padding: 11, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }, productVisualLarge: { height: 250, width: '100%', marginBottom: 18 }, productVisualCompact: { width: 92, height: 92, flexShrink: 0 }, productImage: { width: '100%', height: '100%' }, visualCategory: { position: 'absolute', top: 10, left: 11, alignSelf: 'flex-start', color: '#7a879a', fontSize: 8, letterSpacing: 1 }, visualChip: { width: 62, height: 62, backgroundColor: '#152440', alignItems: 'center', justifyContent: 'center', borderWidth: 4, borderColor: '#dbe5f6' }, visualChipText: { color: '#9db8ff', fontSize: 31, fontWeight: '700' }, visualName: { marginTop: 9, color: INK, fontSize: 9, textAlign: 'center', fontWeight: '700' }, visualFoot: { position: 'absolute', bottom: 8, right: 9, color: '#98a4b5', fontSize: 6, letterSpacing: 0.7 }, productCardMeta: { marginTop: 11, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 4 }, categoryText: { color: MUTED, fontSize: 9, fontWeight: '600', flexShrink: 1 }, stockText: { color: '#32815b', fontSize: 8, fontWeight: '600' }, stockOut: { color: '#ba5d55' }, productCardName: { minHeight: 36, color: INK, marginTop: 6, fontSize: 12, lineHeight: 17, fontWeight: '700' }, productCardBottom: { marginTop: 9, paddingTop: 8, borderTopWidth: 1, borderTopColor: '#eff1f5', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, productPrice: { color: INK, fontSize: 11, fontWeight: '800' }, cardArrow: { color: BLUE, fontSize: 17 },
