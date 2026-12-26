@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Component, Fragment, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, Route, Routes, useParams } from 'react-router-dom';
 import { apiRequest, resolveImageUrl, rupiah } from './api.js';
 
@@ -18,6 +18,10 @@ function Header({ theme, setTheme }) {
 function Notice({ type = 'error', children }) {
   if (!children) return null;
   return <div className={`notice ${type}`} role="status">{children}</div>;
+}
+
+function Loading() {
+  return <div className="loading" role="status" aria-live="polite"><span className="spinner" aria-hidden="true" />Memuat...</div>;
 }
 
 const MIN_SKELETON_DURATION = 1000;
@@ -138,13 +142,24 @@ function ProductPage() {
   const [product, setProduct] = useState(null); const [error, setError] = useState(''); const [loading, setLoading] = useState(true);
   useEffect(() => {
     let active = true;
-    const load = () => apiRequest(`/products/${id}`).then((data) => { if (active) { setProduct(data); setError(''); } }).catch((err) => { if (active) setError(err.message); }).finally(() => { if (active) setLoading(false); });
+    setLoading(true);
+    setProduct(null);
+    setError('');
+    const load = () => apiRequest(`/products/${encodeURIComponent(id)}`).then((data) => {
+      if (!active) return;
+      if (!data || typeof data !== 'object' || !data.id || typeof data.name !== 'string' || typeof data.category !== 'string') {
+        throw new Error('Data produk tidak valid. Silakan kembali ke katalog dan coba lagi.');
+      }
+      setProduct(data);
+      setError('');
+    }).catch((err) => { if (active) { setProduct(null); setError(err.message); } }).finally(() => { if (active) setLoading(false); });
     load();
     const interval = setInterval(load, 15000);
     return () => { active = false; clearInterval(interval); };
   }, [id]);
   if (loading) return <main className="page-shell"><Loading /></main>;
   if (error) return <main className="page-shell"><Notice>{error}</Notice><Link to="/" className="text-link">← Kembali ke katalog</Link></main>;
+  if (!product) return <main className="page-shell"><Notice>Produk tidak tersedia.</Notice><Link to="/" className="text-link">Kembali ke katalog</Link></main>
   return <main className="page-shell"><Link to="/" className="back-link">← Kembali ke katalog</Link><section className="product-detail">
     <ProductArtwork product={product} large />
     <div className="detail-copy"><p className="eyebrow">{product.category.toUpperCase()} / DIGIDAW SELECT</p><h1>{product.name}</h1><p className="detail-price">{rupiah(product.price)}</p>
@@ -153,6 +168,24 @@ function ProductPage() {
       <Link to={`/checkout?product=${product.id}`} className={`button button-dark ${product.stock === 0 ? 'disabled' : ''}`}>Lanjut ke checkout <span>↗</span></Link>
     </div>
   </section></main>;
+}
+
+class ProductPageErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { error: null };
+  }
+
+  static getDerivedStateFromError(error) {
+    return { error };
+  }
+
+  render() {
+    if (this.state.error) {
+      return <main className="page-shell"><Notice>Terjadi kesalahan saat menampilkan detail produk: {this.state.error.message || 'Kesalahan tidak diketahui.'}</Notice><Link to="/" className="text-link">Kembali ke katalog</Link></main>;
+    }
+    return this.props.children;
+  }
 }
 
 function CheckoutPage() {
@@ -527,7 +560,7 @@ export default function App() {
     <Route element={<PublicLayout />}>
       <Route path="/" element={<CatalogPage />} />
       <Route path="/about" element={<AboutPage />} />
-      <Route path="/products/:id" element={<ProductPage />} />
+      <Route path="/products/:id" element={<ProductPageErrorBoundary><ProductPage /></ProductPageErrorBoundary>} />
       <Route path="/checkout" element={<CheckoutPage />} />
       <Route path="/track" element={<TrackOrdersPage />} />
       <Route path="*" element={<main className="page-shell"><h1>Halaman tidak ditemukan.</h1><Link to="/">Kembali ke katalog</Link></main>} />
